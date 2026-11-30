@@ -21,7 +21,7 @@ function handlers(server: McpServer): Map<string, Handler> {
 }
 
 function createServer(chatgptSurface: boolean) {
-  const server = new McpServer({ name: "carsxe-test", version: "1.3.0" });
+  const server = new McpServer({ name: "carsxe-test", version: "1.3.1" });
   registerAllTools(server, () => null, { chatgptSurface });
   return server;
 }

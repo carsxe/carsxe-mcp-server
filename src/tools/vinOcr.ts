@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CarsXEVinOcrResponse } from "../types/carsxe.js";
 import { formatVinOcrResponse } from "../formatters/carsxe.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { buildCarsxeUrl } from "../utils/carsxeApi.js";
 import * as dotenv from "dotenv";
 // import * as path from "path";
 // import { fileURLToPath } from "url";
@@ -60,8 +61,7 @@ export function registerVinOcrTool(
         };
       }
 
-      const CARSXE_API_BASE = "https://api.carsxe.com";
-      const url = `${CARSXE_API_BASE}/vinocr?key=${apiKey}&source=mcp`;
+      const url = buildCarsxeUrl("vinocr", apiKey);
       let data: CarsXEVinOcrResponse | null = null;
       try {
         const response = await fetch(url, {

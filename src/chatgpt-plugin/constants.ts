@@ -12,4 +12,4 @@ export const REGISTRATION_URL = "https://mcp.carsxe.com/oauth/register";
 
 export const PLUGIN_NAME = "carsxe";
 
-export const PLUGIN_VERSION = "1.3.0";
+export const PLUGIN_VERSION = "1.3.1";

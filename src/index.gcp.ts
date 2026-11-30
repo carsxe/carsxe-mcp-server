@@ -1,6 +1,4 @@
 import http from "node:http";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
 	classifyIncomingCredential,
 	isChatgptOauthSurface,
@@ -11,8 +9,7 @@ import {
 	sendUnauthorized,
 } from "./oauth.js";
 import { publicAsset } from "./publicAssets.js";
-import { registerAllTools } from "./registerTools.js";
-import { mcpServerInfo } from "./serverInfo.js";
+import { serveMcpRequest } from "./serveMcpRequest.js";
 
 const PORT = parseInt(process.env.PORT ?? "8080", 10);
 const OPENAI_APPS_CHALLENGE_TOKEN =
@@ -132,23 +129,7 @@ const httpServer = http.createServer(async (req, res) => {
 		}
 	}
 
-	const mcpServer = new McpServer(mcpServerInfo());
-	const getApiKey = () => apiKey;
-
-	registerAllTools(mcpServer, getApiKey, { chatgptSurface });
-
-	const transport = new StreamableHTTPServerTransport({
-		sessionIdGenerator: undefined, // stateless — no session affinity required
-	});
-
-	res.on("close", async () => {
-		await transport.close();
-		await mcpServer.close();
-	});
-
-	await mcpServer.connect(transport);
-
-	await transport.handleRequest(req, res);
+	await serveMcpRequest(req, res, apiKey, chatgptSurface);
 });
 
 httpServer.listen(PORT, () => {

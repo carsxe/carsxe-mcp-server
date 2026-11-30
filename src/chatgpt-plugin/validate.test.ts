@@ -43,6 +43,7 @@ describe("ChatGPT plugin package", () => {
     assert.ok(skillAsksForApiKey(raw));
     for (const skill of loadSanitizedSkills(join(repoRoot(), "skills"))) {
       assert.equal(skillAsksForApiKey(skill.markdown), null, skill.name);
+      assert.match(skill.markdown, /source=chatgpt_plugin/, skill.name);
     }
   });
 
@@ -77,7 +78,7 @@ describe("ChatGPT plugin package", () => {
         version: string;
         extensions: { "com.openai": { review: { demo_recording_url: string } } };
       };
-      assert.equal(plugin.version, "1.3.0");
+      assert.equal(plugin.version, "1.3.1");
       assert.equal(plugin.extensions["com.openai"].review.demo_recording_url, DEMO_RECORDING_PLACEHOLDER);
       const rootMcp = readFileSync(join(repoRoot(), "mcp.json"), "utf8");
       assert.match(rootMcp, /X-API-Key/);
@@ -96,7 +97,7 @@ describe("ChatGPT plugin package", () => {
           };
         };
       };
-      const server = new McpServer({ name: "carsxe-test", version: "1.3.0" });
+      const server = new McpServer({ name: "carsxe-test", version: "1.3.1" });
       registerAllTools(server, () => null);
       const tools = new Set(Object.keys(getRegisteredTools(server)));
       const cases = plugin.extensions["com.openai"].review.test_cases.positive;
