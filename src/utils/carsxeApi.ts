@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import * as dotenv from "dotenv";
 // import * as path from "path";
 // import { fileURLToPath } from "url";
@@ -9,14 +10,29 @@ import * as dotenv from "dotenv";
 
 const CARSXE_API_BASE = "https://api.carsxe.com";
 
-function buildCarsxeUrl(
+/** `source` query value on CarsXE API requests, so analytics can split traffic. */
+const MCP_SOURCE = "mcp";
+const CHATGPT_PLUGIN_SOURCE = "chatgpt_plugin";
+
+// ponytail: request-scoped store, so tools don't have to pass the surface down.
+const requestSource = new AsyncLocalStorage<string>();
+
+/** Runs one MCP request. CarsXE calls made inside it carry that caller's `source`. */
+export function withCarsxeSource<T>(chatgptSurface: boolean, fn: () => T): T {
+  return requestSource.run(
+    chatgptSurface ? CHATGPT_PLUGIN_SOURCE : MCP_SOURCE,
+    fn,
+  );
+}
+
+export function buildCarsxeUrl(
   endpoint: string,
   apiKey: string,
   params: Record<string, string> = {},
 ): string {
   const queryParams = new URLSearchParams({
     key: apiKey,
-    source: "mcp",
+    source: requestSource.getStore() ?? MCP_SOURCE,
     ...params,
   });
   return `${CARSXE_API_BASE}/${endpoint}?${queryParams.toString()}`;

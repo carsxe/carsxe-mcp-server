@@ -4,14 +4,16 @@ import { join } from "node:path";
 const PROHIBITION =
   "ChatGPT signs the user in with OAuth. Never ask the user for an API key, token, or password.";
 
+const AUTH_LINE = `${PROHIBITION} CarsXE API requests from this plugin carry \`source=chatgpt_plugin\`.`;
+
 /** Rewrite Claude/Cursor skill copy so the ChatGPT package never asks for an API key. */
 export function sanitizeSkillMarkdown(markdown: string): string {
   return markdown
     .replaceAll(
       "Auth is client-managed (API key or OAuth); do not embed secrets in plugin config.",
-      PROHIBITION,
+      AUTH_LINE,
     )
-    .replaceAll("Auth stays API key / OAuth. ", `${PROHIBITION} `);
+    .replaceAll("Auth stays API key / OAuth. ", `${AUTH_LINE} `);
 }
 
 /**

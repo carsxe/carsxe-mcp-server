@@ -1,6 +1,6 @@
 # ChatGPT plugin package
 
-Version 1.3.0 of the CarsXE plugin, in the OpenAI Plugins format, for upload at <https://platform.openai.com/plugins>.
+Version 1.3.1 of the CarsXE plugin, in the OpenAI Plugins format, for upload at <https://platform.openai.com/plugins>.
 
 This package lives in `chatgpt/`. It is not the root `plugin.json` or `mcp.json`. Those root files keep API-key auth for Claude and Cursor, and the build leaves them out of the ZIP.
 
@@ -12,7 +12,7 @@ From the repository root:
 npm run build:chatgpt-plugin
 ```
 
-The command writes `dist/carsxe-chatgpt-plugin-1.3.0.zip` and checks the archive. The check fails if the ZIP contains any of the following:
+The command writes `dist/carsxe-chatgpt-plugin-1.3.1.zip` and checks the archive. The check fails if the ZIP contains any of the following:
 
 - lifecycle hooks
 - `.app.json` or `apps` references
@@ -29,7 +29,7 @@ The demo recording URL in `chatgpt/plugin.json` is still a TODO placeholder. The
 ## Upload a new version
 
 1. Open the existing CarsXE plugin at <https://platform.openai.com/plugins>. Upload this ZIP as a new version of that plugin. Do not create a second plugin.
-2. The manifest name is `carsxe` and the version is `1.3.0`. An update has to keep the existing package name. If the portal reports `plugin_name_mismatch`, set `name` to the name already on the plugin and rebuild.
+2. The manifest name is `carsxe` and the version is `1.3.1`. An update has to keep the existing package name. If the portal reports `plugin_name_mismatch`, set `name` to the name already on the plugin and rebuild.
 3. Choose the verified CarsXE business identity. Publishing under an unverified name is rejected.
 4. Open MCPs and confirm the server URL is `https://mcp.carsxe.com/mcp`, authentication is OAuth with dynamic client registration, and there is no API key and no request headers. The registration endpoint is `https://mcp.carsxe.com/oauth/register` and the scope is `mcp`.
 5. Complete the domain-verification challenge. The hosted server already answers `https://mcp.carsxe.com/.well-known/openai-apps-challenge`. If the portal shows a different token, host that exact token as plain text at the URL it gives you.
@@ -68,6 +68,8 @@ It omits those tools, and refuses a call to them, only for the ChatGPT OAuth sur
 - token introspection returns `aud` `https://mcp.carsxe.com/mcp`. ChatGPT sends that value as the OAuth `resource` parameter. Current Claude.ai and Cursor OAuth clients omit `resource`, so their tokens have no audience.
 
 An API key still gets the tools even if the User-Agent says `openai-mcp`.
+
+CarsXE API requests made for the ChatGPT surface send `source=chatgpt_plugin`. Every other client keeps `source=mcp`.
 
 ## Before you submit
 

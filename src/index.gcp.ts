@@ -13,6 +13,7 @@ import {
 import { publicAsset } from "./publicAssets.js";
 import { registerAllTools } from "./registerTools.js";
 import { mcpServerInfo } from "./serverInfo.js";
+import { withCarsxeSource } from "./utils/carsxeApi.js";
 
 const PORT = parseInt(process.env.PORT ?? "8080", 10);
 const OPENAI_APPS_CHALLENGE_TOKEN =
@@ -148,7 +149,9 @@ const httpServer = http.createServer(async (req, res) => {
 
 	await mcpServer.connect(transport);
 
-	await transport.handleRequest(req, res);
+	await withCarsxeSource(chatgptSurface, () =>
+		transport.handleRequest(req, res),
+	);
 });
 
 httpServer.listen(PORT, () => {

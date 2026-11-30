@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CarsXEPlateRecognitionResponse } from "../types/carsxe.js";
 import { formatPlateRecognitionResponse } from "../formatters/carsxe.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { buildCarsxeUrl } from "../utils/carsxeApi.js";
 import * as dotenv from "dotenv";
 // import * as path from "path";
 // import { fileURLToPath } from "url";
@@ -61,8 +62,7 @@ export function registerRecognizePlateImageTool(
         };
       }
 
-      const CARSXE_API_BASE = "https://api.carsxe.com";
-      const url = `${CARSXE_API_BASE}/platerecognition?key=${apiKey}&source=mcp`;
+      const url = buildCarsxeUrl("platerecognition", apiKey);
       let data: CarsXEPlateRecognitionResponse | null = null;
       try {
         const response = await fetch(url, {
