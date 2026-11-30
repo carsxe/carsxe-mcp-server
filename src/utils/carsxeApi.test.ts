@@ -2,32 +2,21 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { registerAllTools } from "../registerTools.js";
-import { buildCarsxeUrl, withCarsxeSource } from "./carsxeApi.js";
+import { serveMcpRequest } from "../serveMcpRequest.js";
+import { buildCarsxeUrl } from "./carsxeApi.js";
 
 const VIN = "WBAFR7C57CC811956";
 
-/** Same per-request wiring as the /mcp handler in index.gcp.ts. */
+/** index.gcp.ts authenticates, then calls serveMcpRequest. Headers stand in for auth here. */
 function startMcpHttp(): Promise<http.Server> {
-  const server = http.createServer(async (req, res) => {
-    const apiKey = String(req.headers["x-test-key"]);
-    const chatgptSurface = req.headers["x-test-chatgpt"] === "1";
-    const mcp = new McpServer({ name: "carsxe-test", version: "1.3.1" });
-    registerAllTools(mcp, () => apiKey, { chatgptSurface });
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-    });
-    res.on("close", async () => {
-      await transport.close();
-      await mcp.close();
-    });
-    await mcp.connect(transport);
-    await withCarsxeSource(chatgptSurface, () =>
-      transport.handleRequest(req, res),
-    );
-  });
+  const server = http.createServer((req, res) =>
+    serveMcpRequest(
+      req,
+      res,
+      String(req.headers["x-test-key"]),
+      req.headers["x-test-chatgpt"] === "1",
+    ),
+  );
   return new Promise((resolve) =>
     server.listen(0, "127.0.0.1", () => resolve(server)),
   );
