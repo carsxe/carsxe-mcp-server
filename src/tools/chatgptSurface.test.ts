@@ -5,6 +5,7 @@ import {
   CHATGPT_EXCLUDED_OWNERSHIP_TOOLS,
   CHATGPT_OAUTH_AUDIENCE,
   classifyIncomingCredential,
+  detectSource,
   isChatgptOauthSurface,
 } from "../chatgptSurface.js";
 import { readIntrospectionBody } from "../oauth.js";
@@ -117,16 +118,51 @@ describe("ChatGPT OAuth surface", () => {
         api_key: "key_1",
         aud: CHATGPT_OAUTH_AUDIENCE,
       }),
-      { apiKey: "key_1", audience: CHATGPT_OAUTH_AUDIENCE },
+      { apiKey: "key_1", audience: CHATGPT_OAUTH_AUDIENCE, clientName: null },
     );
     assert.deepEqual(readIntrospectionBody({ active: true, api_key: "key_1" }), {
       apiKey: "key_1",
       audience: null,
+      clientName: null,
     });
     assert.deepEqual(readIntrospectionBody({ active: false }), {
       apiKey: null,
       audience: null,
+      clientName: null,
     });
+  });
+
+  it("reads client_name from introspection, trimmed, else null", () => {
+    const clientName = (client_name: unknown) =>
+      readIntrospectionBody({ active: true, api_key: "k", client_name })
+        .clientName;
+    assert.equal(clientName("  Claude  "), "Claude");
+    assert.equal(clientName("Claude Code"), "Claude Code");
+    assert.equal(clientName("   "), null);
+    assert.equal(clientName(42), null);
+    assert.equal(clientName(null), null);
+  });
+
+  it("detects the CarsXE source for each caller", () => {
+    const oauth = { oauthAccessToken: true };
+    const cases: [Parameters<typeof detectSource>[0], string][] = [
+      [{ ...oauth, userAgent: "openai-mcp/1.0.0" }, "chatgpt_plugin"],
+      [{ ...oauth, audience: CHATGPT_OAUTH_AUDIENCE }, "chatgpt_plugin"],
+      // ChatGPT wins even if the name mentions Claude.
+      [{ ...oauth, userAgent: "openai-mcp/1.0.0", clientName: "Claude" }, "chatgpt_plugin"],
+      [{ ...oauth, clientName: "Claude" }, "claude_connector"],
+      [{ ...oauth, clientName: "Claude Code" }, "claude_connector"],
+      [{ ...oauth, userAgent: "Claude-User/1.0" }, "claude_connector"],
+      [{ oauthAccessToken: false, userAgent: "claude-code/2.0.0" }, "claude_connector"],
+      [{ ...oauth, clientName: "Cursor", userAgent: "Cursor/1.0" }, "mcp"],
+      [{ ...oauth, clientName: null, userAgent: null }, "mcp"],
+      [{ oauthAccessToken: false, userAgent: "python-httpx/0.27.0" }, "mcp"],
+      // API key with an OpenAI UA is not ChatGPT.
+      [{ oauthAccessToken: false, userAgent: "openai-mcp/1.0.0", audience: CHATGPT_OAUTH_AUDIENCE }, "mcp"],
+    ];
+    for (const [input, expected] of cases) {
+      assert.equal(detectSource(input), expected, JSON.stringify(input));
+    }
   });
 
   it("omits ownership tools from the ChatGPT tool list and refuses calls", async () => {

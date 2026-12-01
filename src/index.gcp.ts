@@ -1,6 +1,7 @@
 import http from "node:http";
 import {
 	classifyIncomingCredential,
+	detectSource,
 	isChatgptOauthSurface,
 } from "./chatgptSurface.js";
 import {
@@ -10,6 +11,7 @@ import {
 } from "./oauth.js";
 import { publicAsset } from "./publicAssets.js";
 import { serveMcpRequest } from "./serveMcpRequest.js";
+import { type CarsxeSource, MCP_SOURCE } from "./utils/carsxeApi.js";
 
 const PORT = parseInt(process.env.PORT ?? "8080", 10);
 const OPENAI_APPS_CHALLENGE_TOKEN =
@@ -87,14 +89,16 @@ const httpServer = http.createServer(async (req, res) => {
 		return;
 	}
 
+	const userAgent = headerValue(req.headers["user-agent"]);
 	const credential = classifyIncomingCredential({
 		xApiKey: headerValue(req.headers["x-api-key"]),
 		authorization: headerValue(req.headers.authorization),
 		queryKey: url.searchParams.get("key"),
-		userAgent: headerValue(req.headers["user-agent"]),
+		userAgent,
 	});
 	let apiKey: string | null = null;
 	let chatgptSurface = false;
+	let source: CarsxeSource = MCP_SOURCE;
 	if (credential.kind === "oauth") {
 		const resolved = await resolveAccessToken(credential.secret);
 		if (!resolved) {
@@ -102,13 +106,17 @@ const httpServer = http.createServer(async (req, res) => {
 			return;
 		}
 		apiKey = resolved.apiKey;
-		chatgptSurface = isChatgptOauthSurface({
+		const surface = {
 			oauthAccessToken: true,
 			userAgent: credential.userAgent,
 			audience: resolved.audience,
-		});
+			clientName: resolved.clientName,
+		};
+		chatgptSurface = isChatgptOauthSurface(surface);
+		source = detectSource(surface);
 	} else if (credential.kind === "api-key") {
 		apiKey = credential.secret;
+		source = detectSource({ oauthAccessToken: false, userAgent });
 	}
 	if (!apiKey) {
 		// 401 + WWW-Authenticate triggers OAuth-capable MCP clients to start
@@ -129,7 +137,7 @@ const httpServer = http.createServer(async (req, res) => {
 		}
 	}
 
-	await serveMcpRequest(req, res, apiKey, chatgptSurface);
+	await serveMcpRequest(req, res, apiKey, chatgptSurface, source);
 });
 
 httpServer.listen(PORT, () => {
