@@ -208,6 +208,7 @@ export async function handleOAuthRequest(
 interface CachedIntrospection {
 	apiKey: string | null;
 	audience: string | null;
+	clientName: string | null;
 	cachedAt: number;
 }
 const introspectionCache = new Map<string, CachedIntrospection>();
@@ -221,6 +222,8 @@ export interface ResolvedOAuthToken {
 	apiKey: string;
 	/** RFC 8707 resource stored on the token, when introspection returns `aud`. */
 	audience: string | null;
+	/** OAuth client's registered name (e.g. "Claude"), when introspection returns `client_name`. */
+	clientName: string | null;
 }
 
 /** Drops trailing slashes so `https://mcp.carsxe.com/mcp/` matches the resource. */
@@ -264,13 +267,14 @@ function readAudience(aud: unknown): string | string[] | null {
 	return null;
 }
 
-/** Reads `api_key` and `aud`. `aud` may be a string or an array; older responses omit it. */
+/** Reads `api_key`, `aud`, and `client_name`. `aud` may be a string or an array; older responses omit `aud` and `client_name`. */
 export function readIntrospectionBody(data: unknown): {
 	apiKey: string | null;
 	audience: string | string[] | null;
+	clientName: string | null;
 } {
 	if (!data || typeof data !== "object") {
-		return { apiKey: null, audience: null };
+		return { apiKey: null, audience: null, clientName: null };
 	}
 	const record = data as Record<string, unknown>;
 	const apiKey =
@@ -279,7 +283,11 @@ export function readIntrospectionBody(data: unknown): {
 		record.api_key.trim()
 			? record.api_key.trim()
 			: null;
-	return { apiKey, audience: readAudience(record.aud) };
+	const clientName =
+		typeof record.client_name === "string" && record.client_name.trim()
+			? record.client_name.trim()
+			: null;
+	return { apiKey, audience: readAudience(record.aud), clientName };
 }
 
 /**
@@ -302,7 +310,11 @@ export async function resolveAccessToken(
 	const cached = introspectionCache.get(cacheKey);
 	if (cached && Date.now() - cached.cachedAt < INTROSPECTION_CACHE_TTL_MS) {
 		return cached.apiKey
-			? { apiKey: cached.apiKey, audience: cached.audience }
+			? {
+					apiKey: cached.apiKey,
+					audience: cached.audience,
+					clientName: cached.clientName,
+				}
 			: null;
 	}
 
@@ -316,7 +328,9 @@ export async function resolveAccessToken(
 			body: JSON.stringify({ token }),
 		});
 		if (!res.ok) return null; // don't cache transient upstream failures
-		const { apiKey, audience } = readIntrospectionBody(await res.json());
+		const { apiKey, audience, clientName } = readIntrospectionBody(
+			await res.json(),
+		);
 		const selected = selectAudience(audience);
 		if (selected === false && apiKey) {
 			console.warn(
@@ -326,6 +340,7 @@ export async function resolveAccessToken(
 		introspectionCache.set(cacheKey, {
 			apiKey: selected === false ? null : apiKey,
 			audience: selected === false ? null : selected,
+			clientName,
 			cachedAt: Date.now(),
 		});
 		if (introspectionCache.size > 10_000) {
@@ -335,7 +350,9 @@ export async function resolveAccessToken(
 				}
 			}
 		}
-		return selected !== false && apiKey ? { apiKey, audience: selected } : null;
+		return selected !== false && apiKey
+			? { apiKey, audience: selected, clientName }
+			: null;
 	} catch (error) {
 		console.error("Token introspection failed:", error);
 		return null;

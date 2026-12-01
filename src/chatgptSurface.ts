@@ -1,4 +1,10 @@
 import { isOAuthAccessToken, normalizeAudience } from "./oauth.js";
+import {
+  CHATGPT_PLUGIN_SOURCE,
+  CLAUDE_CONNECTOR_SOURCE,
+  type CarsxeSource,
+  MCP_SOURCE,
+} from "./utils/carsxeApi.js";
 
 /**
  * Owner and resident lookups. They return names, addresses, phones, and
@@ -37,6 +43,25 @@ export function isChatgptOauthSurface(input: {
   if (!input.oauthAccessToken) return false;
   if (isOpenAiMcpUserAgent(input.userAgent)) return true;
   return normalizeAudience(input.audience) === CHATGPT_OAUTH_AUDIENCE;
+}
+
+/**
+ * `source` for CarsXE API calls. ChatGPT wins first (same rule as above).
+ * Otherwise Claude when the OAuth `client_name` or the User-Agent mentions
+ * Claude. `client_name` only exists for OAuth; User-Agent counts for API-key
+ * callers too. ponytail: exact Claude strings are unverified, so /claude/i.
+ */
+export function detectSource(input: {
+  oauthAccessToken: boolean;
+  userAgent?: string | null;
+  audience?: string | null;
+  clientName?: string | null;
+}): CarsxeSource {
+  if (isChatgptOauthSurface(input)) return CHATGPT_PLUGIN_SOURCE;
+  if ([input.clientName, input.userAgent].some((v) => v && /claude/i.test(v))) {
+    return CLAUDE_CONNECTOR_SOURCE;
+  }
+  return MCP_SOURCE;
 }
 
 export function isOpenAiMcpUserAgent(userAgent: string | null | undefined): boolean {

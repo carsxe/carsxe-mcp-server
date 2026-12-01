@@ -3,18 +3,19 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { registerAllTools } from "./registerTools.js";
 import { mcpServerInfo } from "./serverInfo.js";
-import { withCarsxeSource } from "./utils/carsxeApi.js";
+import { type CarsxeSource, withCarsxeSource } from "./utils/carsxeApi.js";
 
 /**
  * Serves one authenticated, stateless MCP request on Cloud Run. CarsXE API
- * calls made while handling it send `source=chatgpt_plugin` for the ChatGPT
- * surface and `source=mcp` otherwise.
+ * calls made while handling it send `source` (see detectSource):
+ * `chatgpt_plugin`, `claude_connector`, or `mcp`.
  */
 export async function serveMcpRequest(
 	req: IncomingMessage,
 	res: ServerResponse,
 	apiKey: string,
 	chatgptSurface: boolean,
+	source: CarsxeSource,
 ): Promise<void> {
 	const mcpServer = new McpServer(mcpServerInfo());
 	registerAllTools(mcpServer, () => apiKey, { chatgptSurface });
@@ -30,7 +31,7 @@ export async function serveMcpRequest(
 
 	await mcpServer.connect(transport);
 
-	await withCarsxeSource(chatgptSurface, () =>
+	await withCarsxeSource(source, () =>
 		transport.handleRequest(req, res),
 	);
 }

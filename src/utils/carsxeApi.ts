@@ -11,18 +11,20 @@ import * as dotenv from "dotenv";
 const CARSXE_API_BASE = "https://api.carsxe.com";
 
 /** `source` query value on CarsXE API requests, so analytics can split traffic. */
-const MCP_SOURCE = "mcp";
-const CHATGPT_PLUGIN_SOURCE = "chatgpt_plugin";
+export const MCP_SOURCE = "mcp";
+export const CHATGPT_PLUGIN_SOURCE = "chatgpt_plugin";
+export const CLAUDE_CONNECTOR_SOURCE = "claude_connector";
+export type CarsxeSource =
+  | typeof MCP_SOURCE
+  | typeof CHATGPT_PLUGIN_SOURCE
+  | typeof CLAUDE_CONNECTOR_SOURCE;
 
 // ponytail: request-scoped store, so tools don't have to pass the surface down.
-const requestSource = new AsyncLocalStorage<string>();
+const requestSource = new AsyncLocalStorage<CarsxeSource>();
 
 /** Runs one MCP request. CarsXE calls made inside it carry that caller's `source`. */
-export function withCarsxeSource<T>(chatgptSurface: boolean, fn: () => T): T {
-  return requestSource.run(
-    chatgptSurface ? CHATGPT_PLUGIN_SOURCE : MCP_SOURCE,
-    fn,
-  );
+export function withCarsxeSource<T>(source: CarsxeSource, fn: () => T): T {
+  return requestSource.run(source, fn);
 }
 
 export function buildCarsxeUrl(

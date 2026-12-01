@@ -69,7 +69,7 @@ It omits those tools, and refuses a call to them, only for the ChatGPT OAuth sur
 
 An API key still gets the tools even if the User-Agent says `openai-mcp`.
 
-CarsXE API requests made for the ChatGPT surface send `source=chatgpt_plugin`. Every other client keeps `source=mcp`.
+CarsXE API requests made for the ChatGPT surface send `source=chatgpt_plugin`. Claude requests send `source=claude_connector` when the OAuth client name (from token introspection) or the `User-Agent` contains "claude" (case-insensitive). Every other client keeps `source=mcp`.
 
 ## Before you submit
 

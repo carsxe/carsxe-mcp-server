@@ -31,6 +31,7 @@ describe("resolveAccessToken audience", { concurrency: false }, () => {
         assert.deepEqual(await resolveAccessToken("mcp_at_match"), {
           apiKey: "key_match",
           audience: RESOURCE,
+          clientName: null,
         });
       },
     );
@@ -43,6 +44,7 @@ describe("resolveAccessToken audience", { concurrency: false }, () => {
         assert.deepEqual(await resolveAccessToken("mcp_at_slash"), {
           apiKey: "key_slash",
           audience: `${RESOURCE}/`,
+          clientName: null,
         });
       },
     );
@@ -53,8 +55,25 @@ describe("resolveAccessToken audience", { concurrency: false }, () => {
       assert.deepEqual(await resolveAccessToken("mcp_at_missing"), {
         apiKey: "key_missing",
         audience: null,
+        clientName: null,
       });
     });
+  });
+
+  it("returns client_name, including from the cache", async () => {
+    await withIntrospection(
+      { active: true, api_key: "key_claude", client_name: "Claude" },
+      async (calls) => {
+        const expected = {
+          apiKey: "key_claude",
+          audience: null,
+          clientName: "Claude",
+        };
+        assert.deepEqual(await resolveAccessToken("mcp_at_claude"), expected);
+        assert.deepEqual(await resolveAccessToken("mcp_at_claude"), expected);
+        assert.equal(calls.length, 1);
+      },
+    );
   });
 
   it("accepts an aud array that contains the resource", async () => {
@@ -68,6 +87,7 @@ describe("resolveAccessToken audience", { concurrency: false }, () => {
         assert.deepEqual(await resolveAccessToken("mcp_at_array"), {
           apiKey: "key_array",
           audience: RESOURCE,
+          clientName: null,
         });
       },
     );
