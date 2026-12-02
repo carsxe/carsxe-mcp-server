@@ -14,10 +14,18 @@ const CARSXE_API_BASE = "https://api.carsxe.com";
 export const MCP_SOURCE = "mcp";
 export const CHATGPT_PLUGIN_SOURCE = "chatgpt_plugin";
 export const CLAUDE_CONNECTOR_SOURCE = "claude_connector";
+/**
+ * Values a directory can put on the hosted MCP URL, e.g.
+ * https://mcp.carsxe.com/mcp?source=kilo. Must stay a subset of
+ * API_CALL_SOURCE_TYPES in carsxe/mono (apps/functions/functions_v2/src/constants.ts).
+ */
+export const URL_SOURCES = ["kilo", "kiro", "curatedmcp", "perplexity", "slack"] as const;
+export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
   | typeof MCP_SOURCE
   | typeof CHATGPT_PLUGIN_SOURCE
-  | typeof CLAUDE_CONNECTOR_SOURCE;
+  | typeof CLAUDE_CONNECTOR_SOURCE
+  | UrlSource;
 
 // ponytail: request-scoped store, so tools don't have to pass the surface down.
 const requestSource = new AsyncLocalStorage<CarsxeSource>();

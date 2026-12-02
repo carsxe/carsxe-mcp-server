@@ -50,6 +50,19 @@ describe("resolveAccessToken audience", { concurrency: false }, () => {
     );
   });
 
+  it("accepts a matching aud with a query string", async () => {
+    await withIntrospection(
+      { active: true, api_key: "key_query", aud: `${RESOURCE}?source=kilo` },
+      async () => {
+        assert.deepEqual(await resolveAccessToken("mcp_at_query"), {
+          apiKey: "key_query",
+          audience: `${RESOURCE}?source=kilo`,
+          clientName: null,
+        });
+      },
+    );
+  });
+
   it("accepts a token with no aud", async () => {
     await withIntrospection({ active: true, api_key: "key_missing" }, async () => {
       assert.deepEqual(await resolveAccessToken("mcp_at_missing"), {

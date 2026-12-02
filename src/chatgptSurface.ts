@@ -4,6 +4,8 @@ import {
   CLAUDE_CONNECTOR_SOURCE,
   type CarsxeSource,
   MCP_SOURCE,
+  URL_SOURCES,
+  type UrlSource,
 } from "./utils/carsxeApi.js";
 
 /**
@@ -45,8 +47,16 @@ export function isChatgptOauthSurface(input: {
   return normalizeAudience(input.audience) === CHATGPT_OAUTH_AUDIENCE;
 }
 
+/** Allowlisted `?source=` from the MCP URL, trimmed and lowercased; anything else is null. */
+export function parseUrlSource(raw: string | null | undefined): UrlSource | null {
+  const value = raw?.trim().toLowerCase() ?? "";
+  if (!/^[a-z0-9_]{1,40}$/.test(value)) return null;
+  return URL_SOURCES.find((source) => source === value) ?? null;
+}
+
 /**
- * `source` for CarsXE API calls. ChatGPT wins first (same rule as above).
+ * `source` for CarsXE API calls. An allowlisted `?source=` on the MCP URL
+ * (`urlSource`) wins. Then ChatGPT (same rule as above).
  * Otherwise Claude when the OAuth `client_name` or the User-Agent mentions
  * Claude. `client_name` only exists for OAuth; User-Agent counts for API-key
  * callers too. ponytail: exact Claude strings are unverified, so /claude/i.
@@ -56,7 +66,10 @@ export function detectSource(input: {
   userAgent?: string | null;
   audience?: string | null;
   clientName?: string | null;
+  urlSource?: string | null;
 }): CarsxeSource {
+  const tagged = parseUrlSource(input.urlSource);
+  if (tagged) return tagged;
   if (isChatgptOauthSurface(input)) return CHATGPT_PLUGIN_SOURCE;
   if ([input.clientName, input.userAgent].some((v) => v && /claude/i.test(v))) {
     return CLAUDE_CONNECTOR_SOURCE;

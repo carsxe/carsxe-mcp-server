@@ -226,12 +226,15 @@ export interface ResolvedOAuthToken {
 	clientName: string | null;
 }
 
-/** Drops trailing slashes so `https://mcp.carsxe.com/mcp/` matches the resource. */
+/**
+ * Origin + path only: drops any query, fragment, and trailing slashes, so
+ * `https://mcp.carsxe.com/mcp/?source=kilo` matches the resource.
+ */
 export function normalizeAudience(
 	audience: string | null | undefined,
 ): string | null {
 	if (!audience) return null;
-	return audience.trim().replace(/\/+$/, "");
+	return audience.trim().split(/[?#]/)[0].replace(/\/+$/, "");
 }
 
 /**
