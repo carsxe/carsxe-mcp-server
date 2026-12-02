@@ -8,7 +8,8 @@ import { type CarsxeSource, withCarsxeSource } from "./utils/carsxeApi.js";
 /**
  * Serves one authenticated, stateless MCP request on Cloud Run. CarsXE API
  * calls made while handling it send `source` (see detectSource):
- * `chatgpt_plugin`, `claude_connector`, or `mcp`.
+ * an allowlisted `?source=` from the MCP URL, `chatgpt_plugin`,
+ * `claude_connector`, or `mcp`.
  */
 export async function serveMcpRequest(
 	req: IncomingMessage,

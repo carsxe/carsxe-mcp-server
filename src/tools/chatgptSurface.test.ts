@@ -7,9 +7,11 @@ import {
   classifyIncomingCredential,
   detectSource,
   isChatgptOauthSurface,
+  parseUrlSource,
 } from "../chatgptSurface.js";
 import { readIntrospectionBody } from "../oauth.js";
 import { getRegisteredTools, registerAllTools } from "../registerTools.js";
+import { URL_SOURCES } from "../utils/carsxeApi.js";
 
 const OWNERSHIP = [...CHATGPT_EXCLUDED_OWNERSHIP_TOOLS];
 
@@ -61,6 +63,14 @@ describe("ChatGPT OAuth surface", () => {
         oauthAccessToken: true,
         userAgent: null,
         audience: `${CHATGPT_OAUTH_AUDIENCE}/`,
+      }),
+      true,
+    );
+    assert.equal(
+      isChatgptOauthSurface({
+        oauthAccessToken: true,
+        userAgent: null,
+        audience: `${CHATGPT_OAUTH_AUDIENCE}?source=kilo`,
       }),
       true,
     );
@@ -143,6 +153,13 @@ describe("ChatGPT OAuth surface", () => {
     assert.equal(clientName(null), null);
   });
 
+  it("reads an allowlisted ?source= from the MCP URL, else null", () => {
+    for (const source of URL_SOURCES) assert.equal(parseUrlSource(source), source);
+    assert.equal(parseUrlSource(" KILO "), "kilo");
+    const rejected = ["foo", "kilo&x=1", "kilo x", "mcp", "chatgpt_plugin", "k".repeat(41), "kilo".repeat(20), "", "  ", null, undefined];
+    for (const raw of rejected) assert.equal(parseUrlSource(raw), null, String(raw));
+  });
+
   it("detects the CarsXE source for each caller", () => {
     const oauth = { oauthAccessToken: true };
     const cases: [Parameters<typeof detectSource>[0], string][] = [
@@ -159,6 +176,15 @@ describe("ChatGPT OAuth surface", () => {
       [{ oauthAccessToken: false, userAgent: "python-httpx/0.27.0" }, "mcp"],
       // API key with an OpenAI UA is not ChatGPT.
       [{ oauthAccessToken: false, userAgent: "openai-mcp/1.0.0", audience: CHATGPT_OAUTH_AUDIENCE }, "mcp"],
+      // An allowlisted ?source= wins over every header rule.
+      [{ ...oauth, userAgent: "openai-mcp/1.0.0", urlSource: "kilo" }, "kilo"],
+      [{ ...oauth, audience: CHATGPT_OAUTH_AUDIENCE, urlSource: "KIRO" }, "kiro"],
+      [{ ...oauth, clientName: "Claude", urlSource: "perplexity" }, "perplexity"],
+      [{ oauthAccessToken: false, userAgent: "python-httpx/0.27.0", urlSource: "slack" }, "slack"],
+      // Unknown or malformed values fall back to detection.
+      [{ ...oauth, userAgent: "openai-mcp/1.0.0", urlSource: "foo" }, "chatgpt_plugin"],
+      [{ ...oauth, clientName: "Claude", urlSource: "kilo&x=1" }, "claude_connector"],
+      [{ oauthAccessToken: false, userAgent: null, urlSource: "" }, "mcp"],
     ];
     for (const [input, expected] of cases) {
       assert.equal(detectSource(input), expected, JSON.stringify(input));

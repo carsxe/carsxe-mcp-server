@@ -84,6 +84,7 @@ describe("CarsXE source query param", () => {
       callTool("claude_key", "claude_connector", "extract_vin_from_image", image),
       callTool("other_key", "mcp", "get_vehicle_specs", { vin: VIN }),
       callTool("other_key", "mcp", "extract_vin_from_image", image),
+      callTool("kilo_key", "kilo", "get_vehicle_specs", { vin: VIN }),
     ]);
     const seen = carsxeUrls
       .map(
@@ -96,6 +97,7 @@ describe("CarsXE source query param", () => {
       "chatgpt_key /vinocr chatgpt_plugin",
       "claude_key /specs claude_connector",
       "claude_key /vinocr claude_connector",
+      "kilo_key /specs kilo",
       "other_key /specs mcp",
       "other_key /vinocr mcp",
     ]);
@@ -114,6 +116,13 @@ describe("CarsXE source query param", () => {
         buildCarsxeUrl("specs", "k", { vin: VIN }),
       ),
       `https://api.carsxe.com/specs?key=k&source=claude_connector&vin=${VIN}`,
+    );
+  });
+
+  it("tags URLs built inside withCarsxeSource('kilo')", () => {
+    assert.equal(
+      withCarsxeSource("kilo", () => buildCarsxeUrl("specs", "k", { vin: VIN })),
+      `https://api.carsxe.com/specs?key=k&source=kilo&vin=${VIN}`,
     );
   });
 });

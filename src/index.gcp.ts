@@ -90,6 +90,8 @@ const httpServer = http.createServer(async (req, res) => {
 	}
 
 	const userAgent = headerValue(req.headers["user-agent"]);
+	// Directory listings tag traffic with /mcp?source=<value>; see parseUrlSource.
+	const urlSource = url.searchParams.get("source");
 	const credential = classifyIncomingCredential({
 		xApiKey: headerValue(req.headers["x-api-key"]),
 		authorization: headerValue(req.headers.authorization),
@@ -111,12 +113,13 @@ const httpServer = http.createServer(async (req, res) => {
 			userAgent: credential.userAgent,
 			audience: resolved.audience,
 			clientName: resolved.clientName,
+			urlSource,
 		};
 		chatgptSurface = isChatgptOauthSurface(surface);
 		source = detectSource(surface);
 	} else if (credential.kind === "api-key") {
 		apiKey = credential.secret;
-		source = detectSource({ oauthAccessToken: false, userAgent });
+		source = detectSource({ oauthAccessToken: false, userAgent, urlSource });
 	}
 	if (!apiKey) {
 		// 401 + WWW-Authenticate triggers OAuth-capable MCP clients to start
