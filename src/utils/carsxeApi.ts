@@ -19,7 +19,18 @@ export const CLAUDE_CONNECTOR_SOURCE = "claude_connector";
  * https://mcp.carsxe.com/mcp?source=kilo. Must stay a subset of
  * API_CALL_SOURCE_TYPES in carsxe/mono (apps/functions/functions_v2/src/constants.ts).
  */
-export const URL_SOURCES = ["kilo", "kiro", "curatedmcp", "perplexity", "slack"] as const;
+export const URL_SOURCES = [
+  "kilo",
+  "kiro",
+  "curatedmcp",
+  "perplexity",
+  "slack",
+  "mcpservers",
+  "toolhive",
+  "raycast",
+  "mcp_marketplace",
+  "toolsdk",
+] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
   | typeof MCP_SOURCE

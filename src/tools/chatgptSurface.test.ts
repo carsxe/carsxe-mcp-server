@@ -155,7 +155,11 @@ describe("ChatGPT OAuth surface", () => {
 
   it("reads an allowlisted ?source= from the MCP URL, else null", () => {
     for (const source of URL_SOURCES) assert.equal(parseUrlSource(source), source);
+    for (const source of ["mcpservers", "toolhive", "raycast", "mcp_marketplace", "toolsdk"]) {
+      assert.equal(parseUrlSource(source), source);
+    }
     assert.equal(parseUrlSource(" KILO "), "kilo");
+    assert.equal(parseUrlSource(" MCP_Marketplace "), "mcp_marketplace");
     const rejected = ["foo", "kilo&x=1", "kilo x", "mcp", "chatgpt_plugin", "k".repeat(41), "kilo".repeat(20), "", "  ", null, undefined];
     for (const raw of rejected) assert.equal(parseUrlSource(raw), null, String(raw));
   });
@@ -181,6 +185,10 @@ describe("ChatGPT OAuth surface", () => {
       [{ ...oauth, audience: CHATGPT_OAUTH_AUDIENCE, urlSource: "KIRO" }, "kiro"],
       [{ ...oauth, clientName: "Claude", urlSource: "perplexity" }, "perplexity"],
       [{ oauthAccessToken: false, userAgent: "python-httpx/0.27.0", urlSource: "slack" }, "slack"],
+      [{ ...oauth, userAgent: "openai-mcp/1.0.0", urlSource: "toolhive" }, "toolhive"],
+      [{ ...oauth, clientName: "Claude", urlSource: "RAYCAST" }, "raycast"],
+      [{ oauthAccessToken: false, userAgent: null, urlSource: "mcp_marketplace" }, "mcp_marketplace"],
+      [{ oauthAccessToken: false, userAgent: null, urlSource: "mcp-marketplace" }, "mcp"],
       // Unknown or malformed values fall back to detection.
       [{ ...oauth, userAgent: "openai-mcp/1.0.0", urlSource: "foo" }, "chatgpt_plugin"],
       [{ ...oauth, clientName: "Claude", urlSource: "kilo&x=1" }, "claude_connector"],
