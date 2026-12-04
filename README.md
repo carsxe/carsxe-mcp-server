@@ -4,10 +4,9 @@
 
 The CarsXE MCP server exposes vehicle data from [CarsXE](https://carsxe.com) as Model Context Protocol tools. Connect it to Claude, Cursor, VS Code, ChatGPT, or any other MCP client to look up specs, history, recalls, market value, plates, and more, with Markdown responses that are easy to read in a chat.
 
-Products: [Vehicle History](https://carsxe.com/vehicle-history) · [Vehicle Plate Decoder](https://carsxe.com/vehicle-plate-decoder) · [Vehicle Specifications](https://carsxe.com/vehicle-specifications) · [International VIN Decoder](https://carsxe.com/international-vin-decoder) · [Vehicle Images](https://carsxe.com/vehicle-images) · [Vehicle Recalls](https://carsxe.com/vehicle-recalls) · [Vehicle Market Value](https://carsxe.com/vehicle-market-value)
-
 ## Contents
 
+- [Products](#products)
 - [Quick start](#quick-start)
 - [Connect your client](#connect-your-client)
 - [Tools](#tools)
@@ -16,6 +15,25 @@ Products: [Vehicle History](https://carsxe.com/vehicle-history) · [Vehicle Plat
 - [Authentication](#authentication)
 - [Support](#support)
 - [License](#license)
+
+## Products
+
+The server exposes these CarsXE products as MCP tools. See the [tools table](#tools) for a one-line description of each tool.
+
+| Product | Description | Tools |
+| --- | --- | --- |
+| [Vehicle Specs](https://carsxe.com/vehicle-specifications) | Decode a 17-character VIN into trim, engine, equipment, and other specifications. | `get_vehicle_specs` |
+| [International VIN](https://carsxe.com/international-vin-decoder) | Decode an international VIN for detailed vehicle information. | `decode_international_vin` |
+| [License Plate Decoder](https://carsxe.com/vehicle-plate-decoder) | Decode a license plate to get the VIN and basic vehicle info. | `decode_license_plate` |
+| [Market Value](https://carsxe.com/vehicle-market-value) | Get the estimated market value for a vehicle by VIN. | `get_market_value` |
+| [Vehicle History](https://carsxe.com/vehicle-history) | Get a comprehensive vehicle history report by VIN. | `get_vehicle_history` |
+| [Vehicle Images](https://carsxe.com/vehicle-images) | Get vehicle images by make, model, and optional filters. | `get_vehicle_images` |
+| [Recalls](https://carsxe.com/vehicle-recalls) | Look up safety recalls by VIN, by year/make/model, or in bulk batches of up to 10,000 VINs. | `get_vehicle_recalls`, `get_recalls_by_ymm`, `submit_recalls_batch`, `get_recalls_batch_status`, `get_recalls_batch_results`, `download_recalls_batch` |
+| [Lien & Theft](https://carsxe.com/lien-theft-check) | Check lien and theft records for a vehicle by VIN. | `check_lien_and_theft` |
+| [Year/Make/Model](https://carsxe.com/year-make-model) | Look up catalog specs without a VIN, and list cascading year, make, model, trim, or variant options. | `get_year_make_model`, `get_ymm_options` |
+| [OBD Code Decoder](https://carsxe.com/obd-codes-decoder) | Decode an OBD-II diagnostic trouble code into a diagnosis. | `decode_obd_code` |
+| [Image Recognition](https://carsxe.com/vin-ocr) | Extract a VIN from a photo ([VIN OCR](https://carsxe.com/vin-ocr)) or read a license plate from a photo ([plate recognition](https://carsxe.com/vehicle-plate-recognition)). | `extract_vin_from_image`, `read_license_plate_from_image` |
+| [ChatGPT / MCP Apps UI](#chatgpt-and-mcp-apps-ui) | Render inline vehicle, market-value, and recalls cards on hosts that support MCP Apps, including ChatGPT. | `render_vehicle_card`, `render_market_value`, `render_recalls` |
 
 ## Quick start
 
