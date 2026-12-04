@@ -1,5 +1,7 @@
 # 🚗 CarsXE MCP Server
 
+[![Listed on AgentForge](https://agentforge.community/api/badge/glama-carsxe-cars-xe)](https://agentforge.community/server/glama-carsxe-cars-xe?ref=badge)
+
 A modular, extensible Model Context Protocol (MCP) server for querying and analyzing vehicle data from [CarsXE](https://carsxe.com), with beautiful, chat-friendly Markdown output for LLMs and chatbots.
 
 ### Products
