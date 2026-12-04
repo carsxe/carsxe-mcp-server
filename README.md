@@ -1,6 +1,6 @@
 # 🚗 CarsXE MCP Server
 
-[![Listed on AgentForge](https://agentforge.community/api/badge/glama-carsxe-cars-xe)](https://agentforge.community/server/glama-carsxe-cars-xe?ref=badge)
+[![Listed on AgentForge](https://agentforge.community/api/badge/glama-carsxe-cars-xe)](https://agentforge.community/server/glama-carsxe-cars-xe?ref=badge) [![carsxe/carsxe-mcp-server MCP server](https://glama.ai/mcp/servers/carsxe/carsxe-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/carsxe/carsxe-mcp-server) [![mcp.market](https://mcp.market/badge/carsxe-mcp.svg)](https://mcp.market/server/carsxe-mcp) [![LobeHub MCP](https://lobehub.com/badge/mcp/carsxe-carsxe-mcp-server)](https://lobehub.com/mcp/carsxe-carsxe-mcp-server)
 
 A modular, extensible Model Context Protocol (MCP) server for querying and analyzing vehicle data from [CarsXE](https://carsxe.com), with beautiful, chat-friendly Markdown output for LLMs and chatbots.
 
