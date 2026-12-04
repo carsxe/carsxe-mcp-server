@@ -33,7 +33,6 @@ The server exposes these CarsXE products as MCP tools. See the [tools table](#to
 | [Year/Make/Model](https://carsxe.com/year-make-model) | Look up catalog specs without a VIN, and list cascading year, make, model, trim, or variant options. | `get_year_make_model`, `get_ymm_options` |
 | [OBD Code Decoder](https://carsxe.com/obd-codes-decoder) | Decode an OBD-II diagnostic trouble code into a diagnosis. | `decode_obd_code` |
 | [Image Recognition](https://carsxe.com/vin-ocr) | Extract a VIN from a photo ([VIN OCR](https://carsxe.com/vin-ocr)) or read a license plate from a photo ([plate recognition](https://carsxe.com/vehicle-plate-recognition)). | `extract_vin_from_image`, `read_license_plate_from_image` |
-| [ChatGPT / MCP Apps UI](#chatgpt-and-mcp-apps-ui) | Render inline vehicle, market-value, and recalls cards on hosts that support MCP Apps, including ChatGPT. | `render_vehicle_card`, `render_market_value`, `render_recalls` |
 
 ## Quick start
 
