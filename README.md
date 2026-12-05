@@ -221,6 +221,7 @@ For any other MCP-compatible client, register a remote MCP server using:
 
 Consult your editor's MCP documentation for the exact configuration format.
 
+---
 
 ## 🖼️ ChatGPT / MCP Apps UI (data → render)
 
