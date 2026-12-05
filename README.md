@@ -51,12 +51,6 @@ Some desktop clients still use an API key instead of OAuth. Get a key from the [
 
 All of the configs below use the same remote endpoint: `https://mcp.carsxe.com/mcp`. Replace `YOUR_API_KEY` with your CarsXE API key where a key is required.
 
-### Cursor Marketplace / Grok Bot
-
-If CarsXE is available in the [Cursor Marketplace](https://cursor.com/marketplace) (Grok Bot uses the same catalog), install it from there. Then open **Plugins → Configure** and set `CARSXE_API_KEY` from the [developer dashboard](https://api.carsxe.com/dashboard/developer).
-
-The Cursor deeplink in the next section remains available as a fallback.
-
 ### Claude Desktop
 
 1. Install [Claude Desktop](https://claude.ai/download).
@@ -84,7 +78,7 @@ You can keep other MCP servers alongside this one under `"mcpServers"`.
 
 ### Cursor
 
-If the marketplace listing is not available yet, use this install link:
+Use this install link:
 
 [Install CarsXE MCP for Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=CarsXE&config=eyJuYW1lIjoiQ2Fyc1hFIiwidXJsIjoiaHR0cHM6Ly9tY3AuY2Fyc3hlLmNvbS9tY3AiLCJoZWFkZXJzIjp7IlgtQVBJLUtleSI6IllPVVJfQVBJX0tFWSJ9fQ==)
 
