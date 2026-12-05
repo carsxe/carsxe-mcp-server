@@ -10,7 +10,6 @@ The CarsXE MCP server exposes vehicle data from [CarsXE](https://carsxe.com) as 
 - [Quick start](#quick-start)
 - [Connect your client](#connect-your-client)
 - [Tools](#tools)
-- [Directory source tags](#directory-source-tags)
 - [ChatGPT and MCP Apps UI](#chatgpt-and-mcp-apps-ui)
 - [Authentication](#authentication)
 - [Support](#support)
@@ -209,24 +208,6 @@ You can chain tools in a single conversation:
 2. Check recalls for a 2020 Toyota Camry
 3. Submit a recalls batch for these inventory VINs: `[list]`
 4. Check the batch status, then show results
-
-## Directory source tags
-
-Directories that list CarsXE tag their traffic by adding `?source=` to the hosted URL. CarsXE API calls made from that connection then carry that `source`, so usage can be split per directory.
-
-| Directory | URL |
-| --- | --- |
-| Kilo Code | `https://mcp.carsxe.com/mcp?source=kilo` |
-| Kiro | `https://mcp.carsxe.com/mcp?source=kiro` |
-| CuratedMCP | `https://mcp.carsxe.com/mcp?source=curatedmcp` |
-| Perplexity | `https://mcp.carsxe.com/mcp?source=perplexity` |
-| Slack | `https://mcp.carsxe.com/mcp?source=slack` |
-
-- Only these values count (`URL_SOURCES` in `src/utils/carsxeApi.ts`). Case and surrounding spaces are ignored. Any other value is ignored and auto-detection is used (`chatgpt_plugin`, `claude_connector`, or `mcp`).
-- MCP clients send every request to the configured URL, query string included, so the tag arrives on each call. A client that strips the query string falls back to auto-detection.
-- OAuth is unaffected. The token audience is matched on origin and path, so `https://mcp.carsxe.com/mcp?source=kilo` and `https://mcp.carsxe.com/mcp` are the same resource.
-- Hosted server only. The Cloudflare Worker and stdio builds always send `mcp`.
-- A new value must be added to `API_CALL_SOURCE_TYPES` in carsxe/mono first.
 
 ## ChatGPT and MCP Apps UI
 
