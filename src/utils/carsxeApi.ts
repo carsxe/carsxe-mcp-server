@@ -30,6 +30,8 @@ export const URL_SOURCES = [
   "raycast",
   "mcp_marketplace",
   "toolsdk",
+  "mcphunter",
+  "toolindex",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =

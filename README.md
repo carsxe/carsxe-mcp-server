@@ -237,6 +237,8 @@ Directories that list CarsXE tag their traffic by adding `?source=` to the hoste
 | Raycast         | `https://mcp.carsxe.com/mcp?source=raycast`         |
 | MCP Marketplace | `https://mcp.carsxe.com/mcp?source=mcp_marketplace` |
 | ToolSDK         | `https://mcp.carsxe.com/mcp?source=toolsdk`         |
+| MCP Hunter      | `https://mcp.carsxe.com/mcp?source=mcphunter`       |
+| ToolIndex       | `https://mcp.carsxe.com/mcp?source=toolindex`       |
 
 - Only these values count (`URL_SOURCES` in `src/utils/carsxeApi.ts`). Case and surrounding spaces are ignored. Any other value is ignored and auto-detection is used (`chatgpt_plugin`, `claude_connector`, or `mcp`).
 - MCP clients send every request to the configured URL, query string included, so the tag arrives on each call. A client that strips the query string falls back to auto-detection.
