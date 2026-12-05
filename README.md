@@ -251,16 +251,6 @@ Requests with no credentials get `401` with a `WWW-Authenticate` challenge, whic
 
 See [docs/chatgpt-plugin.md](docs/chatgpt-plugin.md) for how the ChatGPT plugin connector is recognized.
 
-### Environment variables
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `OAUTH_ISSUER` | `https://mcp.carsxe.com` | Issuer / endpoint base in the discovery metadata |
-| `OAUTH_WEB_BASE` | `https://api.carsxe.com` | CarsXE web app hosting the OAuth logic |
-| `MCP_OAUTH_INTERNAL_SECRET` | _(unset)_ | Set in the host environment, never commit. When unset, OAuth bearer tokens are rejected but API-key auth keeps working. |
-
-The Cloudflare Workers deployment (`src/index.ts`) does not serve the OAuth surface — only the GCP Cloud Run deployment (`src/index.gcp.ts`) behind `mcp.carsxe.com` does.
-
 ## Support
 
 - [GitHub Issues](https://github.com/carsxe/carsxe-mcp-server/issues)
