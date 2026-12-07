@@ -32,6 +32,8 @@ export const URL_SOURCES = [
   "toolsdk",
   "mcphunter",
   "toolindex",
+  "mcptc",
+  "mcphq",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
