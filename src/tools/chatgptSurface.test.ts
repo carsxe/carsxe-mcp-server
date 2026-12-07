@@ -155,7 +155,7 @@ describe("ChatGPT OAuth surface", () => {
 
   it("reads an allowlisted ?source= from the MCP URL, else null", () => {
     for (const source of URL_SOURCES) assert.equal(parseUrlSource(source), source);
-    for (const source of ["mcpservers", "toolhive", "raycast", "mcp_marketplace", "toolsdk", "mcphunter", "toolindex"]) {
+    for (const source of ["mcpservers", "toolhive", "raycast", "mcp_marketplace", "toolsdk", "mcphunter", "toolindex", "mcptc", "mcphq"]) {
       assert.equal(parseUrlSource(source), source);
     }
     assert.equal(parseUrlSource(" KILO "), "kilo");

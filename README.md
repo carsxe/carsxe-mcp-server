@@ -1,6 +1,6 @@
 # 🚗 CarsXE MCP Server
 
-[![Listed on AgentForge](https://agentforge.community/api/badge/glama-carsxe-cars-xe)](https://agentforge.community/server/glama-carsxe-cars-xe?ref=badge) [![carsxe/carsxe-mcp-server MCP server](https://glama.ai/mcp/servers/carsxe/carsxe-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/carsxe/carsxe-mcp-server) [![mcp.market](https://mcp.market/badge/carsxe-mcp.svg)](https://mcp.market/server/carsxe-mcp) [![LobeHub MCP](https://lobehub.com/badge/mcp/carsxe-carsxe-mcp-server)](https://lobehub.com/mcp/carsxe-carsxe-mcp-server)
+[![Listed on AgentForge](https://agentforge.community/api/badge/glama-carsxe-cars-xe)](https://agentforge.community/server/glama-carsxe-cars-xe?ref=badge) [![carsxe/carsxe-mcp-server MCP server](https://glama.ai/mcp/servers/carsxe/carsxe-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/carsxe/carsxe-mcp-server) [![mcp.market](https://mcp.market/badge/carsxe-mcp.svg)](https://mcp.market/server/carsxe-mcp) [![LobeHub MCP](https://lobehub.com/badge/mcp/carsxe-carsxe-mcp-server)](https://lobehub.com/mcp/carsxe-carsxe-mcp-server) [![Listed in ToolIndex](https://toolindex.org/badges/carsxe-6c515175.svg)](https://toolindex.org/tools/carsxe-6c515175/)
 
 The CarsXE MCP server exposes vehicle data from [CarsXE](https://carsxe.com) as Model Context Protocol tools. Connect it to Claude, Cursor, VS Code, ChatGPT, or any other MCP client to look up specs, history, recalls, market value, plates, and more, with Markdown responses that are easy to read in a chat.
 
