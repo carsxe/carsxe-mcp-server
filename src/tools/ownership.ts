@@ -15,7 +15,7 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 const INCLUDE_HELP =
-  "Comma-separated subset of demographics,emails,phones,vehicle_history. Omit to return everything.";
+  "Comma-separated subset of demographics, emails, phones, vehicle_history to return. Omit to return everything.";
 
 function missingKey() {
   return {
@@ -53,13 +53,13 @@ export function registerOwnershipTools(
     {
       title: "Get Ownership by VIN",
       description:
-        "Enterprise: look up registered owner(s) for a VIN, including contact info and vehicle history",
+        "Enterprise plan only: look up the registered owner record(s) for a VIN, with optional demographics, emails, phones, and vehicle history (choose with include; omit it to get everything). Returns personal data, so use it only for a permitted purpose. No match returns a ❌ message (a 404 no_data means no match and is not billed). For vehicle-only data use get_vehicle_specs or get_vehicle_history; to start from a person or address use get_ownership_by_person or get_ownership_by_address. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         vin: z
           .string()
           .min(17)
           .max(17)
-          .describe("17-character Vehicle Identification Number"),
+          .describe("17-character VIN to look up owners for."),
         include: z.string().optional().describe(INCLUDE_HELP),
       },
       annotations: {
@@ -102,18 +102,18 @@ export function registerOwnershipTools(
     {
       title: "Get Ownership by Person",
       description:
-        "Enterprise: look up contact details and linked vehicles for a name + street address + ZIP",
+        "Enterprise plan only: look up contact details and linked vehicles for a person identified by first name, last name, street address, and ZIP. Returns personal data, so use it only for a permitted purpose. No match returns a ❌ message (a 404 no_data means no match and is not billed). To find everyone at an address use get_ownership_by_address; to start from a VIN use get_ownership_by_vin. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         firstName: z
           .string()
           .max(50)
-          .describe("First name (max 50 characters)"),
-        lastName: z.string().max(50).describe("Last name (max 50 characters)"),
+          .describe("Person's first name (max 50 characters)."),
+        lastName: z.string().max(50).describe("Person's last name (max 50 characters)."),
         address: z
           .string()
           .max(100)
-          .describe("Street address only, no city/state (max 100 characters)"),
-        zip: z.string().describe("5-digit US ZIP, optionally ZIP+4"),
+          .describe("Street address only, without city or state (max 100 characters)."),
+        zip: z.string().describe("5-digit US ZIP code, optionally ZIP+4."),
         include: z.string().optional().describe(INCLUDE_HELP),
       },
       annotations: {
@@ -162,20 +162,18 @@ export function registerOwnershipTools(
     {
       title: "Get Ownership by Address",
       description:
-        "Enterprise: look up residents at a street address + ZIP, with contact info and vehicle history",
+        "Enterprise plan only: look up the residents at a street address and ZIP, with contact info and vehicle history. Returns personal data, so use it only for a permitted purpose. No match returns a ❌ message (a 404 no_data means no match and is not billed). To look up one named person use get_ownership_by_person; to browse people across a whole ZIP use get_ownership_by_zip. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         address: z
           .string()
           .max(100)
-          .describe("Street address only, no city/state (max 100 characters)"),
-        zip: z.string().describe("5-digit US ZIP, optionally ZIP+4"),
+          .describe("Street address only, without city or state (max 100 characters)."),
+        zip: z.string().describe("5-digit US ZIP code, optionally ZIP+4."),
         include: z.string().optional().describe(INCLUDE_HELP),
         variant: z
           .string()
           .optional()
-          .describe(
-            "Legacy alias (vehicle_history or compliance). Prefer include.",
-          ),
+          .describe("Legacy alias of include (vehicle_history or compliance). Prefer include."),
       },
       annotations: {
         readOnlyHint: true,
@@ -217,29 +215,29 @@ export function registerOwnershipTools(
     {
       title: "Get Ownership by ZIP",
       description:
-        "Enterprise: search people in a 5-digit ZIP with optional gender, age, and income filters. Billed per record returned (default page size 15, max 100).",
+        "Enterprise plan only: search people in a 5-digit ZIP, optionally filtered by gender, age range, and income. Billed per record returned; the default page size is 15 and the maximum is 100, so page through with page and limit. Returns personal data, so use it only for a permitted purpose. For one address use get_ownership_by_address; for one person use get_ownership_by_person. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
-        zip: z.string().describe("Exactly 5-digit US ZIP"),
-        gender: z.string().optional().describe("M or F"),
-        minAge: z.number().int().optional().describe("Minimum age (whole number)"),
-        maxAge: z.number().int().optional().describe("Maximum age (whole number)"),
+        zip: z.string().describe("Exactly 5-digit US ZIP code to search."),
+        gender: z.string().optional().describe("Gender filter: M or F."),
+        minAge: z.number().int().optional().describe("Minimum age, as a whole number."),
+        maxAge: z.number().int().optional().describe("Maximum age, as a whole number."),
         income: z
           .string()
           .optional()
-          .describe("Income code or label (e.g. F, K, $50,000–$59,999)"),
-        page: z.number().int().min(1).optional().describe("Page number (default 1)"),
+          .describe("Income code or label to filter by (for example F, K, or $50,000–$59,999)."),
+        page: z.number().int().min(1).optional().describe("Page number, starting at 1."),
         limit: z
           .number()
           .int()
           .min(1)
           .max(100)
           .optional()
-          .describe("Page size (default 15, max 100)"),
+          .describe("Records per page: default 15, maximum 100. Each record returned is billed."),
         include: z.string().optional().describe(INCLUDE_HELP),
         variant: z
           .string()
           .optional()
-          .describe("Legacy alias (vehicle_history). Prefer include."),
+          .describe("Legacy alias of include (vehicle_history). Prefer include."),
       },
       annotations: {
         readOnlyHint: true,

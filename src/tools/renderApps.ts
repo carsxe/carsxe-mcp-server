@@ -20,7 +20,7 @@ export function registerRenderVehicleCardTool(server: McpServer): void {
     {
       title: "Render Vehicle Card",
       description:
-        "Render a visual vehicle identity card (VIN + key specs). Always call get_vehicle_specs first, then pass that tool's structuredContent fields here. Do not remount this UI on every specs fetch — only call this render tool when the user should see the card.",
+        "Display a visual vehicle identity card (VIN and key specs) in hosts that support MCP Apps UI. Makes no CarsXE request: it only shows the fields you pass, which are normally the structuredContent returned by get_vehicle_specs. Use it when the user should see a card; for plain data, read the get_vehicle_specs output instead. Returns a one-line confirmation plus the structuredContent.",
       inputSchema: vehicleCardSchema,
       annotations: {
         readOnlyHint: true,
@@ -54,7 +54,7 @@ export function registerRenderMarketValueTool(server: McpServer): void {
     {
       title: "Render Market Value",
       description:
-        "Render a visual market-value card with retail and trade-in bands. Always call get_market_value first, then pass that tool's structuredContent fields here. Do not attach UI to the data tool or remount this card on every valuation fetch.",
+        "Display a visual market-value card with retail and trade-in bands in hosts that support MCP Apps UI. Makes no CarsXE request: it only shows the fields you pass, which are normally the structuredContent returned by get_market_value. Use it when the user should see a card; for plain numbers, read the get_market_value output instead. Returns a one-line confirmation plus the structuredContent.",
       inputSchema: marketValueCardSchema,
       annotations: {
         readOnlyHint: true,
@@ -88,7 +88,7 @@ export function registerRenderRecallsTool(server: McpServer): void {
     {
       title: "Render Recalls",
       description:
-        "Render a visual open-recalls card. Always call get_vehicle_recalls first, then pass that tool's structuredContent (vin, hasRecalls, recallCount, recalls[]) here. Do not remount this UI on every recall fetch.",
+        "Display a visual recalls card in hosts that support MCP Apps UI. Makes no CarsXE request: it only shows the fields you pass, which are normally the structuredContent returned by get_vehicle_recalls (vin, hasRecalls, recallCount, recalls[]). Use it when the user should see a card; for plain text, read the get_vehicle_recalls output instead. Returns a one-line confirmation plus the structuredContent.",
       inputSchema: recallsCardSchema,
       annotations: {
         readOnlyHint: true,

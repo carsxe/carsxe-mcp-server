@@ -21,14 +21,12 @@ export function registerVinOcrTool(
     {
       title: "Extract VIN from Image",
       description:
-        "Recognize and extract the VIN from a vehicle image URL using OCR",
+        "Read a VIN from a photo or scan using OCR: returns the VIN, confidence percentage, bounding box, and candidate readings. Takes a direct image URL, not a file upload. Check the result, then pass the VIN to get_vehicle_specs or another VIN tool. For license plates in a photo use read_license_plate_from_image. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         imageUrl: z
           .string()
           .url()
-          .describe(
-            "Direct URL to an image of a vehicle's VIN (photo or scan)",
-          ),
+          .describe("Direct URL of an image (photo or scan) showing the vehicle's VIN."),
       },
       annotations: {
         readOnlyHint: true,

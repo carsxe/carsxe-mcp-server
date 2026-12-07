@@ -12,17 +12,17 @@ export function registerGetVehicleHistoryTool(
     "get_vehicle_history",
     {
       title: "Get Vehicle History",
-      description: "Get a comprehensive vehicle history report by VIN",
+      description: "Get a vehicle history report for a VIN: brand records, current title information, historic titles, insurance records, and junk and salvage records. Use when checking a used vehicle's past; for open safety recalls use get_vehicle_recalls, for lien or theft events use check_lien_and_theft, and for value use get_market_value. Returns a Markdown report. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         vin: z
           .string()
           .min(17)
           .max(17)
-          .describe("17-character Vehicle Identification Number"),
+          .describe("17-character VIN of the vehicle."),
         format: z
           .string()
           .optional()
-          .describe("Response format (json or xml, default: json)"),
+          .describe("Upstream response format: json (default) or xml."),
       },
       annotations: {
         readOnlyHint: true,

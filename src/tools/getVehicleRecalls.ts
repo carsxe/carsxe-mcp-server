@@ -14,13 +14,13 @@ export function registerGetVehicleRecallsTool(
     {
       title: "Get Vehicle Recalls",
       description:
-        "Get vehicle recall information by VIN. Data tool only: returns Markdown plus structuredContent (hasRecalls, recallCount, recalls[]) for chaining. Do not expect UI from this tool. After fetching, call render_recalls with the structured result when the user should see the recalls card.",
+        "List safety recalls for one VIN: NHTSA campaign ID, issue date, component, description, do-not-drive flag, and remedy and parts availability. Use for a known VIN; with only year, make and model use get_recalls_by_ymm, and for many VINs use submit_recalls_batch. Returns a Markdown report plus structuredContent (hasRecalls, recallCount, recalls[]) that render_recalls accepts. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         vin: z
           .string()
           .min(17)
           .max(17)
-          .describe("17-character Vehicle Identification Number"),
+          .describe("17-character VIN of the vehicle to check."),
       },
       annotations: {
         readOnlyHint: true,
