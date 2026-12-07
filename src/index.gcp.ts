@@ -4,6 +4,7 @@ import {
 	detectSource,
 	isChatgptOauthSurface,
 } from "./chatgptSurface.js";
+import { GLAMA_CONNECTOR_BODY, isGlamaConnectorRequest } from "./glamaConnector.js";
 import {
 	handleOAuthRequest,
 	resolveAccessToken,
@@ -53,7 +54,7 @@ function headerValue(value: string | string[] | undefined): string | null {
 	return value ?? null;
 }
 
-const httpServer = http.createServer(async (req, res) => {
+export const httpServer = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? "/", "http://localhost");
 
 	if (url.pathname === "/health") {
@@ -71,6 +72,13 @@ const httpServer = http.createServer(async (req, res) => {
 		});
 		if (req.method === "HEAD") res.end();
 		else res.end(asset.body);
+		return;
+	}
+
+	// Public, no auth: Glama connector claim file.
+	if (isGlamaConnectorRequest(req.method, url.pathname)) {
+		res.writeHead(200, { "Content-Type": "application/json" });
+		res.end(req.method === "HEAD" ? undefined : GLAMA_CONNECTOR_BODY);
 		return;
 	}
 
