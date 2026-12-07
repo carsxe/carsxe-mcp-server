@@ -30,10 +30,7 @@ export function registerGetVehicleSpecsTool(
     },
     async ({ vin }) => {
       const apiKey = getApiKey();
-      console.log(
-        "apiKey getVehicleSpecs",
-        apiKey ? `***${apiKey.slice(-4)}` : "null",
-      );
+      console.log("apiKey getVehicleSpecs", apiKey ? "present" : "null");
       if (!apiKey) {
         return {
           isError: true,

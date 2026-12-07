@@ -10,10 +10,7 @@ export class MyMCP extends McpAgent {
     // Function to get API key from execution context props
     const getApiKey = (): string | null => {
       const apiKey = (this.props as any)?.API_KEY;
-      console.log(
-        "Getting API key from props:",
-        apiKey ? "***" + apiKey.slice(-4) : "null",
-      );
+      console.log("Getting API key from props:", apiKey ? "present" : "null");
       return apiKey || null;
     };
 
