@@ -211,15 +211,15 @@ describe("ChatGPT OAuth surface", () => {
     for (const name of OWNERSHIP) {
       assert.equal(names.includes(name), false, name);
       assert.equal(getRegisteredTools(server)[name], undefined);
-      await assert.rejects(
-        async () => {
-          await handlers(server).get("tools/call")?.({
-            method: "tools/call",
-            params: { name, arguments: { vin: "1".repeat(17) } },
-          }, {});
+      const refused = (await handlers(server).get("tools/call")?.(
+        {
+          method: "tools/call",
+          params: { name, arguments: { vin: "1".repeat(17) } },
         },
-        /not found/,
-      );
+        {},
+      )) as { content?: { text?: string }[]; isError?: boolean };
+      assert.equal(refused.isError, true, name);
+      assert.match(refused.content?.[0]?.text ?? "", /not found/);
     }
     assert.ok(names.includes("get_vehicle_specs"));
   });

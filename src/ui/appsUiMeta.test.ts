@@ -75,10 +75,10 @@ describe("MCP Apps UI tool registration", () => {
   it("render tools echo structuredContent without fetching", async () => {
     const tools = getRegisteredTools(createServer()) as Record<
       string,
-      { callback: (args: Record<string, unknown>, extra: unknown) => Promise<{ structuredContent?: unknown; content?: { text?: string }[] }> }
+      { handler: (args: Record<string, unknown>, extra: unknown) => Promise<{ structuredContent?: unknown; content?: { text?: string }[] }> }
     >;
     const extra = {} as unknown;
-    const vehicle = await tools.render_vehicle_card.callback(
+    const vehicle = await tools.render_vehicle_card.handler(
       { vin: "WBAFR7C57CC811956", year: "2012", make: "BMW", model: "550i" },
       extra,
     );
