@@ -13,17 +13,17 @@ export function registerGetYearMakeModelTool(
     {
       title: "Look Up Year Make Model",
       description:
-        "Get comprehensive vehicle info by year, make, model, and optional trim",
+        "Look up catalog specifications for a year, make and model (optional trim) when no VIN is available: base MSRP and invoice, seating, truck/electric/plug-in-hybrid flags, exterior and interior colors, and standard and optional features. Describes the model line, not one specific car; use get_vehicle_specs when you have a VIN. If you are unsure of the exact make, model or trim spelling, call get_ymm_options first. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         year: z
           .string()
-          .describe("Manufacturing year of the vehicle (e.g., 2023)"),
-        make: z.string().describe("Vehicle make (e.g., Toyota)"),
-        model: z.string().describe("Vehicle model (e.g., Camry)"),
+          .describe("Four-digit model year (for example 2023)."),
+        make: z.string().describe("Vehicle make (for example Toyota)."),
+        model: z.string().describe("Vehicle model (for example Camry)."),
         trim: z
           .string()
           .optional()
-          .describe("Vehicle trim (optional, e.g., XLE)"),
+          .describe("Optional trim level to narrow the lookup (for example XLE)."),
       },
       annotations: {
         readOnlyHint: true,

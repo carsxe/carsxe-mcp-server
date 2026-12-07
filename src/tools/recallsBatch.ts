@@ -29,7 +29,7 @@ const vinsSchema = z
   ])
   .optional()
   .describe(
-    "17-character VINs as an array or comma-separated string. Combine with csv/csvUrl up to 10,000 unique VINs.",
+    "17-character VINs as an array or a comma- or whitespace-separated string. Combined with csv and csvUrl, at most 10,000 unique VINs.",
   );
 
 function missingKey() {
@@ -52,25 +52,23 @@ export function registerRecallsBatchTools(
     {
       title: "Submit Recalls Batch",
       description:
-        "Submit an async bulk recall check for up to 10,000 VINs (JSON list, inline CSV, and/or CSV URL)",
+        "Start an asynchronous bulk recall check for up to 10,000 unique VINs, supplied as a vins list, inline CSV, and/or a CSV URL (they can be combined; at least one is required). Optionally set webhookUrl to be called when the batch finishes. Creates a batch job and immediately returns its Batch ID and status, not recall results: poll get_recalls_batch_status until completed or partial, then fetch results with get_recalls_batch_results (read in chat) or download_recalls_batch (CSV). For a single VIN use get_vehicle_recalls. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         vins: vinsSchema,
         csv: z
           .string()
           .optional()
-          .describe("Inline CSV of VINs (one per line or a vin column)"),
+          .describe("Inline CSV text of VINs, either one VIN per line or with a vin column."),
         csvUrl: z
           .string()
           .url()
           .optional()
-          .describe(
-            "HTTPS URL to a CSV of VINs (Google Sheets, S3, Dropbox, etc.)",
-          ),
+          .describe("HTTPS URL of a CSV file of VINs (for example a Google Sheets, S3, or Dropbox link)."),
         webhookUrl: z
           .string()
           .url()
           .optional()
-          .describe("HTTPS webhook URL called when the batch finishes"),
+          .describe("HTTPS URL that CarsXE calls when the batch finishes."),
       },
       annotations: {
         readOnlyHint: false,
@@ -127,11 +125,11 @@ export function registerRecallsBatchTools(
     "get_recalls_batch_status",
     {
       title: "Get Recalls Batch Status",
-      description: "Check the status of a previously submitted recalls batch",
+      description: "Check the progress of a recalls batch started with submit_recalls_batch: status, total and processed VINs, recall hit count and hit rate, timestamps, and any error. Poll until status is completed or partial (failed means the batch errored), then call get_recalls_batch_results or download_recalls_batch. Read-only; it does not start or change the batch. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         batchId: z
           .string()
-          .describe("Batch ID returned by submit_recalls_batch"),
+          .describe("Batch ID returned by submit_recalls_batch."),
       },
       annotations: {
         readOnlyHint: true,
@@ -173,11 +171,11 @@ export function registerRecallsBatchTools(
     {
       title: "Get Recalls Batch Results",
       description:
-        "Fetch completed bulk recall results as JSON (use after status is completed or partial)",
+        "Fetch the per-VIN recall findings of a finished recalls batch as a Markdown report, for reading in chat. Only works once get_recalls_batch_status reports completed or partial; before that it returns a ❌ message telling you to keep polling. For a spreadsheet-ready export use download_recalls_batch. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         batchId: z
           .string()
-          .describe("Batch ID returned by submit_recalls_batch"),
+          .describe("Batch ID returned by submit_recalls_batch."),
       },
       annotations: {
         readOnlyHint: true,
@@ -219,11 +217,11 @@ export function registerRecallsBatchTools(
     {
       title: "Download Recalls Batch CSV",
       description:
-        "Download completed bulk recall results as CSV (use after status is completed or partial)",
+        "Export the results of a finished recalls batch as CSV text, for saving or opening in a spreadsheet. Only works once get_recalls_batch_status reports completed or partial; before that it returns a ❌ message telling you to keep polling. To read findings in chat instead use get_recalls_batch_results. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         batchId: z
           .string()
-          .describe("Batch ID returned by submit_recalls_batch"),
+          .describe("Batch ID returned by submit_recalls_batch."),
       },
       annotations: {
         readOnlyHint: true,

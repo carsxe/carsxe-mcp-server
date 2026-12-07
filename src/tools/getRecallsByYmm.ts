@@ -13,13 +13,13 @@ export function registerGetRecallsByYmmTool(
     {
       title: "Get Recalls by Year Make Model",
       description:
-        "Get safety recall information by year, make, and model (no VIN required)",
+        "List safety recalls for a model year, make and model without a VIN: NHTSA campaign, manufacturer, component, summary, consequence, remedy, and park-it or park-outside flags. Results cover the model, not one specific vehicle; for a particular car use get_vehicle_recalls with its VIN, and for bulk checks use submit_recalls_batch. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         year: z
           .string()
-          .describe("4-digit model year (e.g., 2019). Must be 1900 or later."),
-        make: z.string().describe("Vehicle make (e.g., Toyota)"),
-        model: z.string().describe("Vehicle model (e.g., Camry)"),
+          .describe("Four-digit model year, 1900 or later (for example 2019)."),
+        make: z.string().describe("Vehicle make (for example Toyota)."),
+        model: z.string().describe("Vehicle model (for example Camry)."),
       },
       annotations: {
         readOnlyHint: true,

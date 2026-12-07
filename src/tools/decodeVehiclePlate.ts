@@ -13,20 +13,20 @@ export function registerDecodeVehiclePlateTool(
     {
       title: "Decode License Plate",
       description:
-        "Decode a vehicle's license plate to get VIN and basic vehicle info",
+        "Resolve a license plate to its vehicle: returns the VIN plus year, make, model, trim, style, body, color, engine, fuel, drive type, transmission, and assembly. Use when you have a plate and its state but no VIN, then pass the returned VIN to get_vehicle_specs, get_vehicle_history or get_vehicle_recalls. If the plate is only visible in a photo, run read_license_plate_from_image first. A failed lookup returns a ❌ text message asking you to check the plate and state. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
-        plate: z.string().min(1).describe("License plate number"),
+        plate: z.string().min(1).describe("License plate number exactly as shown on the plate."),
         state: z
           .string()
           .min(2)
           .max(2)
-          .describe("State abbreviation (e.g., CA)"),
+          .describe("Two-letter state abbreviation of the plate's issuing state (for example CA)."),
         country: z
           .string()
           .min(2)
           .max(2)
           .default("US")
-          .describe("Country code (default: US)"),
+          .describe("Two-letter country code of the plate; defaults to US."),
       },
       annotations: {
         readOnlyHint: true,

@@ -21,12 +21,12 @@ export function registerRecognizePlateImageTool(
     {
       title: "Read License Plate from Image",
       description:
-        "Recognize and extract license plate(s) from a vehicle image URL",
+        "Detect and read license plate(s) in a vehicle photo using image recognition: returns each plate's best reading with confidence, region, vehicle type, bounding box, and other candidate readings, plus processing time. Takes a direct image URL, not a file upload. To turn a plate into a vehicle, pass the plate and its state to decode_license_plate; for a VIN label use extract_vin_from_image. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         imageUrl: z
           .string()
           .url()
-          .describe("Direct URL to an image of a vehicle's license plate"),
+          .describe("Direct URL of an image showing the vehicle's license plate."),
       },
       annotations: {
         readOnlyHint: true,

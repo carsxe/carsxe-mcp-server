@@ -12,39 +12,37 @@ export function registerGetVehicleImagesTool(
     "get_vehicle_images",
     {
       title: "Get Vehicle Images",
-      description: "Get vehicle images by make, model, and optional filters",
+      description: "Search for photos of a vehicle model by make and model, optionally filtered by year, trim, color, angle, photo type, size, transparent background, and usage license. Returns up to five images as links (full image, thumbnail, source page) with type, dimensions, size and publish date, and notes how many more matched. Shows what a model looks like; it does not identify a specific car, so use get_vehicle_specs or decode_license_plate for that. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
-        make: z.string().describe("Vehicle make (required)"),
-        model: z.string().describe("Vehicle model (required)"),
-        year: z.string().optional().describe("Vehicle year (optional)"),
-        trim: z.string().optional().describe("Vehicle trim (optional)"),
-        color: z.string().optional().describe("Vehicle color (optional)"),
+        make: z.string().describe("Vehicle make (for example Toyota)."),
+        model: z.string().describe("Vehicle model (for example Camry)."),
+        year: z.string().optional().describe("Model year (for example 2020)."),
+        trim: z.string().optional().describe("Trim level (for example XLE)."),
+        color: z.string().optional().describe("Vehicle color (for example red)."),
         transparent: z
           .boolean()
           .optional()
-          .describe("Transparent background (optional)"),
+          .describe("Set true to request images with a transparent background."),
         angle: z
           .string()
           .optional()
-          .describe("Angle: front, side, back (optional)"),
+          .describe("Camera angle: front, side, or back."),
         photoType: z
           .string()
           .optional()
-          .describe("interior, exterior, engine (optional)"),
+          .describe("Photo type: interior, exterior, or engine."),
         size: z
           .string()
           .optional()
-          .describe("Small, Medium, Large, Wallpaper, All (optional)"),
+          .describe("Image size: Small, Medium, Large, Wallpaper, or All."),
         license: z
           .string()
           .optional()
-          .describe(
-            "Public, Share, ShareCommercially, Modify, ModifyCommercially (optional)",
-          ),
+          .describe("Usage license filter: Public, Share, ShareCommercially, Modify, or ModifyCommercially."),
         format: z
           .string()
           .optional()
-          .describe("json or xml (optional, default: json)"),
+          .describe("Upstream response format: json (default) or xml."),
       },
       annotations: {
         readOnlyHint: true,

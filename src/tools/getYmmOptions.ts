@@ -13,27 +13,25 @@ export function registerGetYmmOptionsTool(
     {
       title: "Get Year Make Model Options",
       description:
-        "List cascading year, make, model, trim, or variant options for dropdowns. Omit filters to list years; add year for makes, make for models, then model for variants.",
+        "List valid year, make, model, trim, or variant values, for building cascading pickers or for finding the exact spelling before calling get_year_make_model or get_recalls_by_ymm. No filters returns years; add year to get makes, make to get models, then model to get trims or variants. Set dimension to force one list; trim filters by substring. Returns Markdown lists. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         dimension: z
           .enum(["years", "makes", "models", "trims", "variants"])
           .optional()
-          .describe(
-            "Force one list: years, makes, models, trims, or variants. When omitted, the layer is inferred from the filters.",
-          ),
-        year: z.string().optional().describe("Filter by model year"),
+          .describe("Force which list to return: years, makes, models, trims, or variants. When omitted, the list is inferred from the filters you pass."),
+        year: z.string().optional().describe("Model year filter (for example 2021); returns makes when used alone."),
         make: z
           .string()
           .optional()
-          .describe("Filter by make (required for models)"),
+          .describe("Make filter (for example Toyota); required to list models."),
         model: z
           .string()
           .optional()
-          .describe("Filter by model (required for trims; used for variants)"),
+          .describe("Model filter (for example Camry); required to list trims and used for variants."),
         trim: z
           .string()
           .optional()
-          .describe("Substring filter on trim or variant names"),
+          .describe("Substring filter applied to trim or variant names."),
       },
       annotations: {
         readOnlyHint: true,

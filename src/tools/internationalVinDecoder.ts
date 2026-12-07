@@ -12,13 +12,13 @@ export function registerInternationalVinDecoderTool(
     "decode_international_vin",
     {
       title: "Decode International VIN",
-      description: "Decode an international VIN and get detailed vehicle info",
+      description: "Decode an international (non-US) 17-character VIN: make, model, year, body, series, fuel type, gears, emission standard, manufacturer and plant country, seats, doors and axles, brakes, suspension, wheel size, and key dimensions in millimetres. Use for non-US VINs; for US VINs use get_vehicle_specs, which also returns equipment, colors and warranties. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         vin: z
           .string()
           .min(17)
           .max(17)
-          .describe("17-character Vehicle Identification Number"),
+          .describe("17-character international VIN to decode."),
       },
       annotations: {
         readOnlyHint: true,

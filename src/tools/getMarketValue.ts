@@ -14,29 +14,25 @@ export function registerGetMarketValueTool(
     {
       title: "Get Market Value",
       description:
-        "Get the estimated market value for a vehicle by VIN. Data tool only: returns Markdown plus structuredContent (retail/trade-in bands) for chaining. Do not expect UI from this tool. After fetching, call render_market_value with the structured result when the user should see the value card.",
+        "Estimate a vehicle's market value from its VIN: retail values by condition (excellent, clean, average, rough) and trade-in values (clean, average, rough), plus MSRP, series, style, and publish date. Pass mileage, state and condition to adjust the estimate. Use for pricing a specific VIN; for title brands, salvage or insurance records use get_vehicle_history. Returns a Markdown report plus structuredContent (retail and trade-in bands) that render_market_value accepts. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         vin: z
           .string()
           .min(17)
           .max(17)
-          .describe("17-character Vehicle Identification Number"),
+          .describe("17-character VIN of the vehicle to value."),
         state: z
           .string()
           .optional()
-          .describe("US state abbreviation (optional)"),
+          .describe("US state abbreviation (for example CA)."),
         mileage: z
           .number()
           .optional()
-          .describe(
-            "Current mileage of the vehicle used to adjust the market value (optional)",
-          ),
+          .describe("Current odometer mileage of the vehicle, used to adjust the estimate."),
         condition: z
           .enum(["excellent", "clean", "average", "rough"])
           .optional()
-          .describe(
-            "Overall condition of the vehicle: excellent, clean, average, or rough (optional)",
-          ),
+          .describe("Overall condition used to adjust the estimate: excellent, clean, average, or rough."),
       },
       annotations: {
         readOnlyHint: true,

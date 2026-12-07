@@ -13,9 +13,9 @@ export function registerDecodeObdCodeTool(
     {
       title: "Decode OBD Code",
       description:
-        "Decode an OBD-II diagnostic trouble code (DTC) such as P0115 and get diagnosis information",
+        "Explain an OBD-II diagnostic trouble code (DTC) such as P0115: returns the code and a diagnosis. Takes only the code, so the result is not specific to one vehicle; use the VIN tools for vehicle data. A failed lookup returns a ❌ text message. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
-        code: z.string().describe("OBD code to decode (e.g., P0115)"),
+        code: z.string().describe("OBD-II diagnostic trouble code to decode, for example P0115."),
       },
       annotations: {
         readOnlyHint: true,
