@@ -9,7 +9,7 @@ export const SERVER_ICON_URL = "https://mcp.carsxe.com/logo.png";
 export function mcpServerInfo(): Implementation {
   return {
     name: "carsxe",
-    version: "1.0.1",
+    version: "1.2.0",
     icons: [
       {
         src: SERVER_ICON_URL,
