@@ -12,5 +12,16 @@
       "type": "streamable-http",
       "url": "https://mcp.carsxe.com/mcp"
     }
+  ],
+  "title": "CarsXE",
+  "websiteUrl": "https://docs.carsxe.com/docs/integrations/mcp",
+  "icons": [
+    {
+      "src": "https://mcp.carsxe.com/logo.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "256x256"
+      ]
+    }
   ]
 }
