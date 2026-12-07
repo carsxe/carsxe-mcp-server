@@ -1,3 +1,4 @@
+import { glamaConnectorResponse } from "./glamaConnector";
 import { MyMCP } from "./MyMCP";
 
 export { MyMCP };
@@ -14,6 +15,10 @@ export default {
         headers: { "Content-Type": "text/plain" },
       });
     }
+
+    // Public, no auth: Glama connector claim file.
+    const glamaResponse = glamaConnectorResponse(request);
+    if (glamaResponse) return glamaResponse;
 
     // Extract API key from X-API-Key header, Authorization Bearer token, or search params
     let apiKey = request.headers.get("X-API-Key");
