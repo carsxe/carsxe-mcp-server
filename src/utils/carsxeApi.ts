@@ -34,6 +34,11 @@ export const URL_SOURCES = [
   "toolindex",
   "mcptc",
   "mcphq",
+  "tensorblock",
+  "aibase",
+  "lobehub",
+  "mcpso",
+  "mcpmarket",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
