@@ -1,0 +1,21 @@
+{
+  "name": "carsxe",
+  "version": "1.2.0",
+  "description": "CarsXE vehicle data for Grok Build via the hosted CarsXE MCP server at mcp.carsxe.com: VIN specs, plate decode, history, images, recalls (VIN, YMM, batch), YMM options, market value, lien and theft, VIN and plate OCR, and OBD codes. Sign in on the CarsXE consent page on first connect.",
+  "author": {
+    "name": "CarsXE",
+    "email": "info@carsxe.com",
+    "url": "https://carsxe.com"
+  },
+  "homepage": "https://docs.carsxe.com/docs/integrations/mcp",
+  "repository": "https://github.com/carsxe/carsxe-mcp-server",
+  "license": "MIT",
+  "keywords": [
+    "carsxe",
+    "carsxe api",
+    "carsxe mcp",
+    "carsxe vin decoder",
+    "carsxe vehicle data"
+  ],
+  "logo": "assets/logo.png"
+}

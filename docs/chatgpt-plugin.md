@@ -22,7 +22,7 @@ The command writes `dist/carsxe-chatgpt-plugin-1.3.1.zip` and checks the archive
 
 `npm test` runs the same checks, including cases that insert forbidden content and expect a failure.
 
-The build copies `skills/` into the ZIP, except `skills/ownership`, and rewrites the auth line. ChatGPT signs the user in with OAuth. Packaged skills must not ask for an API key. The source skills used by Claude and Cursor are unchanged, including the ownership skill.
+The build copies `skills/` into the ZIP and rewrites the auth line. ChatGPT signs the user in with OAuth. Packaged skills must not ask for an API key. The source skills used by Claude and Cursor are unchanged. The repo has no ownership skill, and the build and validator still reject one as a safety check.
 
 The demo recording URL in `chatgpt/plugin.json` is still a TODO placeholder. The build warns about it and still writes the ZIP. Replace that URL and rebuild before you submit for review.
 
