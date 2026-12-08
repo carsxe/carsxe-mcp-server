@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "carsxe": {
+      "type": "http",
+      "url": "https://mcp.carsxe.com/mcp?source=grok_build",
+      "note": "Official CarsXE hosted MCP server (Streamable HTTP). Uses OAuth 2.1 Authorization Code + PKCE: on first connection you sign in on the CarsXE consent page and approve access; no API key to paste."
+    }
+  }
+}

@@ -39,6 +39,9 @@ export const URL_SOURCES = [
   "lobehub",
   "mcpso",
   "mcpmarket",
+  "grok_build",
+  "awesome_remote_mcp",
+  "dsh",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
