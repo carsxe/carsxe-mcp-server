@@ -141,6 +141,16 @@ GitHub Copilot must be installed, with agent mode enabled (`chat.agent.enabled` 
 
 4. Reload the window or restart Windsurf. CarsXE tools appear in the Cascade chat panel.
 
+### Google Antigravity
+
+Install the CarsXE plugin from this repository:
+
+```bash
+agy plugin install https://github.com/carsxe/carsxe-mcp-server
+```
+
+When prompted, enter your [CarsXE API key](https://api.carsxe.com/dashboard/developer). The plugin connects to `https://mcp.carsxe.com/mcp` and adds the CarsXE skills. See the [Antigravity quickstart](https://docs.carsxe.com/docs/integrations/antigravity-quickstart) for details.
+
 ### Other clients
 
 For any other MCP-compatible client:
