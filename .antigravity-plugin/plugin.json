@@ -13,5 +13,6 @@
     "Decode plate 7XER187 in California and show the vehicle specs",
     "Get the vehicle history and market value for a VIN",
     "Check open safety recalls for a 2020 Honda Civic"
-  ]
+  ],
+  "repository": "https://github.com/carsxe/carsxe-mcp-server"
 }
