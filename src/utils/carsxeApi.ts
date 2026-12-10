@@ -45,6 +45,7 @@ export const URL_SOURCES = [
   "azure_mcp_center",
   "mcpm",
   "modelscope",
+  "antigravity",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
