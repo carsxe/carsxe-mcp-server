@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type http from "node:http";
+import { URL_SOURCES } from "./utils/carsxeApi.js";
 
 /**
  * OAuth 2.1 surface for the hosted MCP server (GCP Cloud Run deployment).
@@ -53,9 +54,25 @@ function authorizationServerMetadata() {
 	};
 }
 
-function protectedResourceMetadata() {
+/**
+ * `?source=<allowlisted>` from an MCP or PRM URL, else "". Antigravity (like
+ * RFC 9728 §3.3) requires the PRM `resource` to equal the configured MCP URL
+ * exactly, so a tagged URL such as /mcp?source=antigravity must get a PRM whose
+ * resource keeps that query (same pattern as mcp.sentry.dev/mcp?utm_source=).
+ */
+function sourceQuery(url?: URL): string {
+	const raw = url?.searchParams.get("source")?.trim().toLowerCase() ?? "";
+	return (URL_SOURCES as readonly string[]).includes(raw) ? `?source=${raw}` : "";
+}
+
+/** RFC 8707 resource for this request: `${ISSUER}/mcp` plus any allowlisted `?source=`. */
+export function resourceFor(url?: URL): string {
+	return `${ISSUER}/mcp${sourceQuery(url)}`;
+}
+
+function protectedResourceMetadata(url?: URL) {
 	return {
-		resource: `${ISSUER}/mcp`,
+		resource: resourceFor(url),
 		authorization_servers: [ISSUER],
 		bearer_methods_supported: ["header"],
 		scopes_supported: ["mcp"],
@@ -167,7 +184,7 @@ export async function handleOAuthRequest(
 		return true;
 	}
 	if (isResourceMeta) {
-		sendJson(res, 200, protectedResourceMetadata());
+		sendJson(res, 200, protectedResourceMetadata(url));
 		return true;
 	}
 
@@ -370,10 +387,17 @@ export async function resolveAccessToken(
 export function sendUnauthorized(
 	res: http.ServerResponse,
 	description: string,
+	url?: URL,
+	tokenPresented = false,
 ): void {
+	// RFC 9728 §3.1 path-inserted PRM URL, keeping an allowlisted ?source= so
+	// the PRM resource matches the exact MCP URL the client was configured with.
+	const resourceMetadata = `${ISSUER}/.well-known/oauth-protected-resource/mcp${sourceQuery(url)}`;
+	// RFC 6750 §3.1: omit `error` when the request carried no credentials.
+	const error = tokenPresented ? ', error="invalid_token"' : "";
 	res.writeHead(401, {
 		"Content-Type": "application/json",
-		"WWW-Authenticate": `Bearer realm="CarsXE MCP", resource_metadata="${ISSUER}/.well-known/oauth-protected-resource", error="invalid_token", error_description="${description}"`,
+		"WWW-Authenticate": `Bearer realm="CarsXE MCP", resource_metadata="${resourceMetadata}", scope="mcp"${error}, error_description="${description}"`,
 		...CORS_HEADERS,
 	});
 	res.end(
