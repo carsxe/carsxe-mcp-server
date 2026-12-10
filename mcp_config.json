@@ -2,17 +2,6 @@
   "mcpServers": {
     "carsxe": {
       "url": "https://mcp.carsxe.com/mcp?source=antigravity",
-      "headers": {
-        "X-API-Key": "${CARSXE_API_KEY}"
-      },
-      "variables": [
-        {
-          "name": "CARSXE_API_KEY",
-          "title": "CarsXE API Key",
-          "description": "Your CarsXE API key from the CarsXE dashboard.",
-          "link": "https://carsxe.com/dashboard/developer"
-        }
-      ],
       "disabledTools": [
         "get_ownership_by_vin",
         "get_ownership_by_person",

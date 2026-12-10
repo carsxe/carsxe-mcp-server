@@ -149,7 +149,7 @@ Install the CarsXE plugin from this repository:
 agy plugin install https://github.com/carsxe/carsxe-mcp-server
 ```
 
-When prompted, enter your [CarsXE API key](https://api.carsxe.com/dashboard/developer). The plugin connects to `https://mcp.carsxe.com/mcp` and adds the CarsXE skills. See the [Antigravity quickstart](https://docs.carsxe.com/docs/integrations/antigravity-quickstart) for details.
+The first time the server connects, Antigravity opens a browser window to sign in to CarsXE. To use an API key instead, follow the API-key steps in the [Antigravity quickstart](https://docs.carsxe.com/docs/integrations/antigravity-quickstart).
 
 ### Other clients
 
