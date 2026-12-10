@@ -56,7 +56,7 @@ function authorizationServerMetadata() {
 
 /**
  * `?source=<allowlisted>` from an MCP or PRM URL, else "". Antigravity (like
- * RFC 9728 Â§3.3) requires the PRM `resource` to equal the configured MCP URL
+ * RFC 9728 §3.3) requires the PRM `resource` to equal the configured MCP URL
  * exactly, so a tagged URL such as /mcp?source=antigravity must get a PRM whose
  * resource keeps that query (same pattern as mcp.sentry.dev/mcp?utm_source=).
  */
@@ -390,10 +390,10 @@ export function sendUnauthorized(
 	url?: URL,
 	tokenPresented = false,
 ): void {
-	// RFC 9728 Â§3.1 path-inserted PRM URL, keeping an allowlisted ?source= so
+	// RFC 9728 §3.1 path-inserted PRM URL, keeping an allowlisted ?source= so
 	// the PRM resource matches the exact MCP URL the client was configured with.
 	const resourceMetadata = `${ISSUER}/.well-known/oauth-protected-resource/mcp${sourceQuery(url)}`;
-	// RFC 6750 Â§3.1: omit `error` when the request carried no credentials.
+	// RFC 6750 §3.1: omit `error` when the request carried no credentials.
 	const error = tokenPresented ? ', error="invalid_token"' : "";
 	res.writeHead(401, {
 		"Content-Type": "application/json",
