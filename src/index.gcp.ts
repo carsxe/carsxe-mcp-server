@@ -1,9 +1,5 @@
 import http from "node:http";
-import {
-	classifyIncomingCredential,
-	detectSource,
-	isChatgptOauthSurface,
-} from "./chatgptSurface.js";
+import { classifyIncomingCredential, detectSource } from "./chatgptSurface.js";
 import { GLAMA_CONNECTOR_BODY, isGlamaConnectorRequest } from "./glamaConnector.js";
 import {
 	handleOAuthRequest,
@@ -107,7 +103,6 @@ export const httpServer = http.createServer(async (req, res) => {
 		userAgent,
 	});
 	let apiKey: string | null = null;
-	let chatgptSurface = false;
 	let source: CarsxeSource = MCP_SOURCE;
 	if (credential.kind === "oauth") {
 		const resolved = await resolveAccessToken(credential.secret);
@@ -123,7 +118,6 @@ export const httpServer = http.createServer(async (req, res) => {
 			clientName: resolved.clientName,
 			urlSource,
 		};
-		chatgptSurface = isChatgptOauthSurface(surface);
 		source = detectSource(surface);
 	} else if (credential.kind === "api-key") {
 		apiKey = credential.secret;
@@ -148,7 +142,7 @@ export const httpServer = http.createServer(async (req, res) => {
 		}
 	}
 
-	await serveMcpRequest(req, res, apiKey, chatgptSurface, source);
+	await serveMcpRequest(req, res, apiKey, source);
 });
 
 httpServer.listen(PORT, () => {

@@ -15,11 +15,10 @@ export async function serveMcpRequest(
 	req: IncomingMessage,
 	res: ServerResponse,
 	apiKey: string,
-	chatgptSurface: boolean,
 	source: CarsxeSource,
 ): Promise<void> {
 	const mcpServer = new McpServer(mcpServerInfo());
-	registerAllTools(mcpServer, () => apiKey, { chatgptSurface });
+	registerAllTools(mcpServer, () => apiKey);
 
 	const transport = new StreamableHTTPServerTransport({
 		sessionIdGenerator: undefined, // stateless — no session affinity required
