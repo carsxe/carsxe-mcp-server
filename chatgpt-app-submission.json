@@ -134,27 +134,6 @@
         "destructiveHint": false
       }
     },
-    "get_ownership_by_vin": {
-      "annotations": {
-        "readOnlyHint": true,
-        "openWorldHint": true,
-        "destructiveHint": false
-      }
-    },
-    "get_ownership_by_person": {
-      "annotations": {
-        "readOnlyHint": true,
-        "openWorldHint": true,
-        "destructiveHint": false
-      }
-    },
-    "get_ownership_by_address": {
-      "annotations": {
-        "readOnlyHint": true,
-        "openWorldHint": true,
-        "destructiveHint": false
-      }
-    },
     "render_vehicle_card": {
       "annotations": {
         "readOnlyHint": true,
@@ -173,13 +152,6 @@
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": false,
-        "destructiveHint": false
-      }
-    },
-    "get_ownership_by_zip": {
-      "annotations": {
-        "readOnlyHint": true,
-        "openWorldHint": true,
         "destructiveHint": false
       }
     }

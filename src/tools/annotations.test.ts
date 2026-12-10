@@ -33,10 +33,6 @@ const EXPECTED_TOOLS = [
   "get_recalls_batch_results",
   "download_recalls_batch",
   "get_ymm_options",
-  "get_ownership_by_vin",
-  "get_ownership_by_person",
-  "get_ownership_by_address",
-  "get_ownership_by_zip",
   "render_vehicle_card",
   "render_market_value",
   "render_recalls",
@@ -56,11 +52,11 @@ function assertExplicitBoolean(
 }
 
 describe("OpenAI tool annotation matrix", () => {
-  it("registers 25 tools with explicit true/false hints matching the remediation matrix", () => {
+  it("registers 21 tools with explicit true/false hints matching the remediation matrix", () => {
     const tools = getRegisteredTools(createServer());
     const names = Object.keys(tools).sort();
     assert.deepEqual(names, [...EXPECTED_TOOLS].sort());
-    assert.equal(names.length, 25);
+    assert.equal(names.length, 21);
 
     for (const name of EXPECTED_TOOLS) {
       const annotations = tools[name]?.annotations;

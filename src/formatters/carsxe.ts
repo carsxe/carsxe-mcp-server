@@ -18,9 +18,3 @@ export {
   formatRecallsBatchSubmitResponse,
 } from "./formatRecallsBatchResponse.js";
 export { formatYmmOptionsResponse } from "./formatYmmOptionsResponse.js";
-export {
-  formatOwnershipAddressResponse,
-  formatOwnershipPersonResponse,
-  formatOwnershipVinResponse,
-  formatOwnershipZipResponse,
-} from "./formatOwnershipResponse.js";

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
-  CHATGPT_EXCLUDED_OWNERSHIP_TOOLS,
   CHATGPT_OAUTH_AUDIENCE,
   classifyIncomingCredential,
   detectSource,
@@ -13,7 +12,13 @@ import { readIntrospectionBody } from "../oauth.js";
 import { getRegisteredTools, registerAllTools } from "../registerTools.js";
 import { URL_SOURCES } from "../utils/carsxeApi.js";
 
-const OWNERSHIP = [...CHATGPT_EXCLUDED_OWNERSHIP_TOOLS];
+/** Removed for every surface. They must never come back. */
+const REMOVED_OWNER_TOOLS = [
+  "get_ownership_by_vin",
+  "get_ownership_by_person",
+  "get_ownership_by_address",
+  "get_ownership_by_zip",
+];
 
 type Handler = (request: { method: string; params?: unknown }, extra: unknown) => Promise<unknown>;
 
@@ -23,9 +28,9 @@ function handlers(server: McpServer): Map<string, Handler> {
   ).server._requestHandlers;
 }
 
-function createServer(chatgptSurface: boolean) {
+function createServer() {
   const server = new McpServer({ name: "carsxe-test", version: "1.3.1" });
-  registerAllTools(server, () => null, { chatgptSurface });
+  registerAllTools(server, () => null);
   return server;
 }
 
@@ -155,12 +160,13 @@ describe("ChatGPT OAuth surface", () => {
 
   it("reads an allowlisted ?source= from the MCP URL, else null", () => {
     for (const source of URL_SOURCES) assert.equal(parseUrlSource(source), source);
-    for (const source of ["mcpservers", "toolhive", "raycast", "mcp_marketplace", "toolsdk", "mcphunter", "toolindex", "mcptc", "mcphq", "tensorblock", "aibase", "lobehub", "mcpso", "mcpmarket", "grok_build", "awesome_remote_mcp", "dsh", "mcpcollection", "collabnix", "awesomemcpzh"]) {
+    for (const source of ["mcpservers", "toolhive", "raycast", "mcp_marketplace", "toolsdk", "mcphunter", "toolindex", "mcptc", "mcphq", "tensorblock", "aibase", "lobehub", "mcpso", "mcpmarket", "grok_build", "awesome_remote_mcp", "dsh", "azure_mcp_center", "mcpm", "modelscope", "antigravity", "mcpcollection", "collabnix", "awesomemcpzh"]) {
       assert.equal(parseUrlSource(source), source);
     }
     assert.equal(parseUrlSource(" KILO "), "kilo");
     assert.equal(parseUrlSource(" MCP_Marketplace "), "mcp_marketplace");
     assert.equal(parseUrlSource(" Grok_Build "), "grok_build");
+    assert.equal(parseUrlSource(" ModelScope "), "modelscope");
     assert.equal(parseUrlSource(" AwesomeMCPZh "), "awesomemcpzh");
     const rejected = ["foo", "kilo&x=1", "kilo x", "mcp", "chatgpt_plugin", "k".repeat(41), "kilo".repeat(20), "", "  ", null, undefined];
     for (const raw of rejected) assert.equal(parseUrlSource(raw), null, String(raw));
@@ -201,8 +207,8 @@ describe("ChatGPT OAuth surface", () => {
     }
   });
 
-  it("omits ownership tools from the ChatGPT tool list and refuses calls", async () => {
-    const server = createServer(true);
+  it("never registers owner lookup tools and refuses calls to them", async () => {
+    const server = createServer();
     const listed = await handlers(server).get("tools/list")?.(
       { method: "tools/list" },
       {},
@@ -210,7 +216,8 @@ describe("ChatGPT OAuth surface", () => {
     const names = (
       listed as { tools: { name: string }[] }
     ).tools.map((tool) => tool.name);
-    for (const name of OWNERSHIP) {
+    assert.equal(names.some((name) => /owner/i.test(name)), false);
+    for (const name of REMOVED_OWNER_TOOLS) {
       assert.equal(names.includes(name), false, name);
       assert.equal(getRegisteredTools(server)[name], undefined);
       const refused = (await handlers(server).get("tools/call")?.(
@@ -224,29 +231,5 @@ describe("ChatGPT OAuth surface", () => {
       assert.match(refused.content?.[0]?.text ?? "", /not found/);
     }
     assert.ok(names.includes("get_vehicle_specs"));
-  });
-
-  it("keeps ownership tools for API-key and Claude registration", async () => {
-    const server = createServer(false);
-    const listed = await handlers(server).get("tools/list")?.(
-      { method: "tools/list" },
-      {},
-    );
-    const names = new Set(
-      (listed as { tools: { name: string }[] }).tools.map((tool) => tool.name),
-    );
-    for (const name of OWNERSHIP) assert.ok(names.has(name), name);
-    const result = (await handlers(server).get("tools/call")?.(
-      {
-        method: "tools/call",
-        params: {
-          name: "get_ownership_by_vin",
-          arguments: { vin: "1HGBH41JXMN109186" },
-        },
-      },
-      {},
-    )) as { content?: { text?: string }[]; isError?: boolean };
-    assert.equal(result.isError, undefined);
-    assert.match(result.content?.[0]?.text ?? "", /API key/);
   });
 });

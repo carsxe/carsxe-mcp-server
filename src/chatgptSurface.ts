@@ -8,18 +8,6 @@ import {
   type UrlSource,
 } from "./utils/carsxeApi.js";
 
-/**
- * Owner and resident lookups. They return names, addresses, phones, and
- * emails. The ChatGPT OAuth surface does not register them. API-key clients
- * and other OAuth clients still do.
- */
-export const CHATGPT_EXCLUDED_OWNERSHIP_TOOLS = [
-  "get_ownership_by_vin",
-  "get_ownership_by_person",
-  "get_ownership_by_address",
-  "get_ownership_by_zip",
-] as const;
-
 /** Resource ChatGPT sends (RFC 8707). Claude.ai and Cursor omit it today. */
 export const CHATGPT_OAUTH_AUDIENCE = "https://mcp.carsxe.com/mcp";
 
