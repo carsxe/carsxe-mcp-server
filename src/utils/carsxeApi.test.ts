@@ -19,7 +19,6 @@ function startMcpHttp(): Promise<http.Server> {
       req,
       res,
       String(req.headers["x-test-key"]),
-      source === "chatgpt_plugin",
       source,
     );
   });
