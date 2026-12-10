@@ -42,6 +42,9 @@ export const URL_SOURCES = [
   "grok_build",
   "awesome_remote_mcp",
   "dsh",
+  "mcpcollection",
+  "collabnix",
+  "awesomemcpzh",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
