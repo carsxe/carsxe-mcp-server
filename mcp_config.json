@@ -1,13 +1,7 @@
 {
   "mcpServers": {
     "carsxe": {
-      "url": "https://mcp.carsxe.com/mcp?source=antigravity",
-      "disabledTools": [
-        "get_ownership_by_vin",
-        "get_ownership_by_person",
-        "get_ownership_by_address",
-        "get_ownership_by_zip"
-      ]
+      "url": "https://mcp.carsxe.com/mcp?source=antigravity"
     }
   }
 }
