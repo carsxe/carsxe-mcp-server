@@ -107,7 +107,12 @@ export const httpServer = http.createServer(async (req, res) => {
 	if (credential.kind === "oauth") {
 		const resolved = await resolveAccessToken(credential.secret);
 		if (!resolved) {
-			sendUnauthorized(res, "Access token is invalid, expired, or revoked");
+			sendUnauthorized(
+				res,
+				"Access token is invalid, expired, or revoked",
+				url,
+				true,
+			);
 			return;
 		}
 		apiKey = resolved.apiKey;
@@ -129,6 +134,7 @@ export const httpServer = http.createServer(async (req, res) => {
 		sendUnauthorized(
 			res,
 			"Missing credentials. Provide an OAuth Bearer token, X-API-Key header, or 'key' query parameter",
+			url,
 		);
 		return;
 	}
