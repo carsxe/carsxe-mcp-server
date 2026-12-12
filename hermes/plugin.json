@@ -1,0 +1,37 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "carsxe",
+  "version": "1.0.0",
+  "description": "Vehicle data from CarsXE: VIN decoding, license plate lookup, market value, history, recalls, images, OBD codes, VIN and plate OCR, lien and theft checks.",
+  "author": {
+    "name": "CarsXE",
+    "url": "https://carsxe.com"
+  },
+  "homepage": "https://carsxe.com",
+  "repository": "https://github.com/carsxe/carsxe-mcp-server",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "vehicle",
+    "vin",
+    "license-plate",
+    "recalls",
+    "market-value",
+    "vehicle-history",
+    "obd",
+    "automotive"
+  ],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "config_schema": {
+        "api_key": {
+          "type": "secret",
+          "env": "CARSXE_API_KEY",
+          "label": "CarsXE API key",
+          "description": "Get your key at https://carsxe.com/dashboard/developer",
+          "required": true
+        }
+      }
+    }
+  }
+}

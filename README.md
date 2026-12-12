@@ -151,6 +151,16 @@ agy plugin install https://github.com/carsxe/carsxe-mcp-server
 
 The first time the server connects, Antigravity opens a browser window to sign in to CarsXE. To use an API key instead, follow the API-key steps in the [Antigravity quickstart](https://docs.carsxe.com/docs/integrations/antigravity-quickstart).
 
+### Hermes Agent
+
+Install the CarsXE plugin for [Hermes Agent](https://github.com/NousResearch/hermes-agent) from the [`hermes/`](hermes/) folder of this repository:
+
+```bash
+hermes plugins install carsxe/carsxe-mcp-server/hermes --enable
+```
+
+Then set your [CarsXE API key](https://carsxe.com/dashboard/developer) with `hermes plugins config carsxe`, or add `CARSXE_API_KEY=your_api_key` to `~/.hermes/.env`, and start a new session. See the [plugin README](hermes/README.md) for details.
+
 ### Other clients
 
 For any other MCP-compatible client:
