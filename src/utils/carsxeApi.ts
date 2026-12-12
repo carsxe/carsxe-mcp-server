@@ -49,6 +49,7 @@ export const URL_SOURCES = [
   "mcpcollection",
   "collabnix",
   "awesomemcpzh",
+  "hermes",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
