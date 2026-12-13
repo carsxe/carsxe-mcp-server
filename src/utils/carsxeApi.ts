@@ -50,6 +50,8 @@ export const URL_SOURCES = [
   "collabnix",
   "awesomemcpzh",
   "hermes",
+  "mcpcmd",
+  "wundercorp",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
