@@ -52,6 +52,8 @@ export const URL_SOURCES = [
   "hermes",
   "mcpcmd",
   "wundercorp",
+  "apitracker",
+  "agentskillsdir",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
