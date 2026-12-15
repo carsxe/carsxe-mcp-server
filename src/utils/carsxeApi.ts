@@ -54,6 +54,9 @@ export const URL_SOURCES = [
   "wundercorp",
   "apitracker",
   "agentskillsdir",
+  "findanapi",
+  "thestateofautomotive",
+  "toolskipper",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
