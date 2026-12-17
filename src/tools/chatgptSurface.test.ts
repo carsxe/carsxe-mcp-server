@@ -160,7 +160,7 @@ describe("ChatGPT OAuth surface", () => {
 
   it("reads an allowlisted ?source= from the MCP URL, else null", () => {
     for (const source of URL_SOURCES) assert.equal(parseUrlSource(source), source);
-    for (const source of ["mcpservers", "toolhive", "raycast", "mcp_marketplace", "toolsdk", "mcphunter", "toolindex", "mcptc", "mcphq", "tensorblock", "aibase", "lobehub", "mcpso", "mcpmarket", "grok_build", "awesome_remote_mcp", "dsh", "azure_mcp_center", "mcpm", "modelscope", "antigravity", "mcpcollection", "collabnix", "awesomemcpzh", "hermes", "mcpcmd", "wundercorp", "apitracker", "agentskillsdir", "findanapi", "thestateofautomotive", "toolskipper"]) {
+    for (const source of ["mcpservers", "toolhive", "raycast", "mcp_marketplace", "toolsdk", "mcphunter", "toolindex", "mcptc", "mcphq", "tensorblock", "aibase", "lobehub", "mcpso", "mcpmarket", "grok_build", "awesome_remote_mcp", "dsh", "azure_mcp_center", "mcpm", "modelscope", "antigravity", "mcpcollection", "collabnix", "awesomemcpzh", "hermes", "mcpcmd", "wundercorp", "apitracker", "agentskillsdir", "findanapi", "thestateofautomotive", "toolskipper", "mcpvault", "apisguru", "botfriendly"]) {
       assert.equal(parseUrlSource(source), source);
     }
     assert.equal(parseUrlSource(" KILO "), "kilo");
@@ -176,6 +176,9 @@ describe("ChatGPT OAuth surface", () => {
     assert.equal(parseUrlSource(" FindAnAPI "), "findanapi");
     assert.equal(parseUrlSource(" TheStateOfAutomotive "), "thestateofautomotive");
     assert.equal(parseUrlSource(" ToolSkipper "), "toolskipper");
+    assert.equal(parseUrlSource(" MCPVault "), "mcpvault");
+    assert.equal(parseUrlSource(" APIsGuru "), "apisguru");
+    assert.equal(parseUrlSource(" BotFriendly "), "botfriendly");
     const rejected = ["foo", "kilo&x=1", "kilo x", "mcp", "chatgpt_plugin", "k".repeat(41), "kilo".repeat(20), "", "  ", null, undefined];
     for (const raw of rejected) assert.equal(parseUrlSource(raw), null, String(raw));
   });
