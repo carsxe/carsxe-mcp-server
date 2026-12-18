@@ -45,7 +45,6 @@ export function registerRecognizePlateImageTool(
           ],
         };
       }
-      // POST request with body as imageUrl
       const apiKey = getApiKey();
       console.log("apiKey recognizePlateImage", apiKey ? "present" : "null");
       if (!apiKey) {
@@ -64,8 +63,8 @@ export function registerRecognizePlateImageTool(
       try {
         const response = await fetch(url, {
           method: "POST",
-          headers: { "Content-Type": "text/plain" },
-          body: imageUrl,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ upload_url: imageUrl }),
         });
         if (!response.ok)
           throw new Error(`HTTP error! status: ${response.status}`);
