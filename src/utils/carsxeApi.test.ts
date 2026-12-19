@@ -93,12 +93,12 @@ describe("CarsXE source query param", () => {
       .sort();
     assert.deepEqual(seen, [
       "chatgpt_key /specs chatgpt_plugin",
-      "chatgpt_key /vinocr chatgpt_plugin",
+      "chatgpt_key /v1/vinocr chatgpt_plugin",
       "claude_key /specs claude_connector",
-      "claude_key /vinocr claude_connector",
+      "claude_key /v1/vinocr claude_connector",
       "kilo_key /specs kilo",
       "other_key /specs mcp",
-      "other_key /vinocr mcp",
+      "other_key /v1/vinocr mcp",
     ]);
   });
 
