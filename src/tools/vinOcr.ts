@@ -45,7 +45,6 @@ export function registerVinOcrTool(
           ],
         };
       }
-      // POST request with body as imageUrl
       const apiKey = getApiKey();
       console.log("apiKey vinOcr", apiKey ? "present" : "null");
       if (!apiKey) {
@@ -59,13 +58,13 @@ export function registerVinOcrTool(
         };
       }
 
-      const url = buildCarsxeUrl("vinocr", apiKey);
+      const url = buildCarsxeUrl("v1/vinocr", apiKey);
       let data: CarsXEVinOcrResponse | null = null;
       try {
         const response = await fetch(url, {
           method: "POST",
-          headers: { "Content-Type": "text/plain" },
-          body: imageUrl,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: imageUrl }),
         });
         if (!response.ok)
           throw new Error(`HTTP error! status: ${response.status}`);
