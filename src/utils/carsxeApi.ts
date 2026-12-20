@@ -64,6 +64,10 @@ export const URL_SOURCES = [
   "agentscout",
   "apidirectory",
   "topapiproviders",
+  "mcpizy",
+  "mcpshelf",
+  "mcpservercc",
+  "agentsindex",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
