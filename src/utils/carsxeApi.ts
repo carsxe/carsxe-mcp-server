@@ -69,6 +69,10 @@ export const URL_SOURCES = [
   "clirank",
   "mcptools",
   "everworks",
+  "mcpizy",
+  "mcpshelf",
+  "mcpservercc",
+  "agentsindex",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
