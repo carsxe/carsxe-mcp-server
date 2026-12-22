@@ -73,6 +73,7 @@ export const URL_SOURCES = [
   "mcpshelf",
   "mcpservercc",
   "agentsindex",
+  "justmcp",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
