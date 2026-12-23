@@ -160,7 +160,7 @@ describe("ChatGPT OAuth surface", () => {
 
   it("reads an allowlisted ?source= from the MCP URL, else null", () => {
     for (const source of URL_SOURCES) assert.equal(parseUrlSource(source), source);
-    for (const source of ["mcpservers", "toolhive", "raycast", "mcp_marketplace", "toolsdk", "mcphunter", "toolindex", "mcptc", "mcphq", "tensorblock", "aibase", "lobehub", "mcpso", "mcpmarket", "grok_build", "awesome_remote_mcp", "dsh", "azure_mcp_center", "mcpm", "modelscope", "antigravity", "mcpcollection", "collabnix", "awesomemcpzh", "hermes", "mcpcmd", "wundercorp", "apitracker", "agentskillsdir", "findanapi", "thestateofautomotive", "toolskipper", "mcpvault", "apisguru", "botfriendly", "mcpmails", "agentscout", "apidirectory", "topapiproviders", "remotemcp", "toolsforagents", "clirank", "mcptools", "everworks", "mcpizy", "mcpshelf", "mcpservercc", "agentsindex", "justmcp", "ai_agents_info"]) {
+    for (const source of ["mcpservers", "mcp_marketplace", "toolsdk", "toolindex", "mcptc", "mcphq", "tensorblock", "lobehub", "mcpso", "mcpmarket", "grok_build", "modelscope", "antigravity", "mcpcollection", "awesomemcpzh", "hermes", "mcpcmd", "mcpvault", "botfriendly", "mcpmails", "everworks", "agentsindex", "justmcp", "ai_agents_info"]) {
       assert.equal(parseUrlSource(source), source);
     }
     assert.equal(parseUrlSource(" KILO "), "kilo");
@@ -170,27 +170,10 @@ describe("ChatGPT OAuth surface", () => {
     assert.equal(parseUrlSource(" AwesomeMCPZh "), "awesomemcpzh");
     assert.equal(parseUrlSource(" Hermes "), "hermes");
     assert.equal(parseUrlSource(" MCPCmd "), "mcpcmd");
-    assert.equal(parseUrlSource(" WunderCorp "), "wundercorp");
-    assert.equal(parseUrlSource(" APITracker "), "apitracker");
-    assert.equal(parseUrlSource(" AgentSkillsDir "), "agentskillsdir");
-    assert.equal(parseUrlSource(" FindAnAPI "), "findanapi");
-    assert.equal(parseUrlSource(" TheStateOfAutomotive "), "thestateofautomotive");
-    assert.equal(parseUrlSource(" ToolSkipper "), "toolskipper");
     assert.equal(parseUrlSource(" MCPVault "), "mcpvault");
-    assert.equal(parseUrlSource(" APIsGuru "), "apisguru");
     assert.equal(parseUrlSource(" BotFriendly "), "botfriendly");
     assert.equal(parseUrlSource(" MCPMails "), "mcpmails");
-    assert.equal(parseUrlSource(" AgentScout "), "agentscout");
-    assert.equal(parseUrlSource(" APIDirectory "), "apidirectory");
-    assert.equal(parseUrlSource(" TopAPIProviders "), "topapiproviders");
-    assert.equal(parseUrlSource(" RemoteMCP "), "remotemcp");
-    assert.equal(parseUrlSource(" ToolsForAgents "), "toolsforagents");
-    assert.equal(parseUrlSource(" CLIRank "), "clirank");
-    assert.equal(parseUrlSource(" MCPTools "), "mcptools");
     assert.equal(parseUrlSource(" EverWorks "), "everworks");
-    assert.equal(parseUrlSource(" MCPizy "), "mcpizy");
-    assert.equal(parseUrlSource(" MCPShelf "), "mcpshelf");
-    assert.equal(parseUrlSource(" MCPServerCC "), "mcpservercc");
     assert.equal(parseUrlSource(" AgentsIndex "), "agentsindex");
     assert.equal(parseUrlSource(" JustMCP "), "justmcp");
     assert.equal(parseUrlSource(" AI_Agents_Info "), "ai_agents_info");
@@ -218,9 +201,9 @@ describe("ChatGPT OAuth surface", () => {
       [{ ...oauth, userAgent: "openai-mcp/1.0.0", urlSource: "kilo" }, "kilo"],
       [{ ...oauth, audience: CHATGPT_OAUTH_AUDIENCE, urlSource: "KIRO" }, "kiro"],
       [{ ...oauth, clientName: "Claude", urlSource: "perplexity" }, "perplexity"],
-      [{ oauthAccessToken: false, userAgent: "python-httpx/0.27.0", urlSource: "slack" }, "slack"],
-      [{ ...oauth, userAgent: "openai-mcp/1.0.0", urlSource: "toolhive" }, "toolhive"],
-      [{ ...oauth, clientName: "Claude", urlSource: "RAYCAST" }, "raycast"],
+      [{ oauthAccessToken: false, userAgent: "python-httpx/0.27.0", urlSource: "perplexity" }, "perplexity"],
+      [{ ...oauth, userAgent: "openai-mcp/1.0.0", urlSource: "mcpservers" }, "mcpservers"],
+      [{ ...oauth, clientName: "Claude", urlSource: "TOOLSDK" }, "toolsdk"],
       [{ oauthAccessToken: false, userAgent: null, urlSource: "mcp_marketplace" }, "mcp_marketplace"],
       [{ oauthAccessToken: false, userAgent: null, urlSource: "mcp-marketplace" }, "mcp"],
       // Unknown or malformed values fall back to detection.
