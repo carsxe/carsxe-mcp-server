@@ -48,6 +48,7 @@ export const URL_SOURCES = [
   "agentsindex",
   "justmcp",
   "ai_agents_info",
+  "heyclaude",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
