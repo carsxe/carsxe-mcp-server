@@ -49,6 +49,9 @@ export const URL_SOURCES = [
   "justmcp",
   "ai_agents_info",
   "heyclaude",
+  "claude_code_toolkit",
+  "agent_search_engine",
+  "awesome_mcp_list",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =
