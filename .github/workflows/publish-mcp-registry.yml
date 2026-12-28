@@ -55,3 +55,26 @@ jobs:
       - name: Publish server to MCP Registry
         run: ./mcp-publisher publish
 
+  # A separate job, so the failed job's logs are complete and readable.
+  alert:
+    name: Alert ClickUp on failure
+    needs: publish
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # failed job's steps and logs
+      contents: read # checkout of the local action
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Notify ClickUp
+        continue-on-error: true
+        uses: ./.github/actions/notify-clickup-failure
+        with:
+          clickup-token: ${{ secrets.CLICKUP_TOKEN }}
+          workflow: publish-mcp-registry
+          job: publish
