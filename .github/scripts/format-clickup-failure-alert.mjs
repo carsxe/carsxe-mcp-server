@@ -11,6 +11,9 @@ import { pathToFileURL } from "node:url";
 export const MAX_EXCERPT_LENGTH = 500;
 const MAX_FIELD_LENGTH = 200;
 const MAX_LOG_LINES = 2000;
+// Limits on the text that goes through redact(), so a huge log cannot slow the alert down.
+export const MAX_LINE_LENGTH = 4000;
+export const MAX_REDACT_LENGTH = 100_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 const REDACTED = "[REDACTED]";
 const NOT_AVAILABLE = "n/a";
@@ -50,10 +53,12 @@ const TOKEN_PATTERNS = [
   /(?:AKIA|ASIA)[A-Z0-9]{16}/g, // AWS
   /AIza[\w-]{30,}/g, // Google API key
   /ya29\.[\w.-]{10,}/g, // Google OAuth
-  /eyJ[\w-]+\.eyJ[\w-]+(?:\.[\w-]*)*/g, // JWT
+  // JWT. The lookahead checks each word once, so a long run of "eyJ" is not rescanned
+  // from every offset. Text joined to the front of the token is redacted with it.
+  /(?<![\w-])(?=[\w-]*\.eyJ)[\w-]*?eyJ[\w-]*\.eyJ[\w.-]*/g,
 ];
 
-const VALUE = String.raw`(?:[bru]?(?:\\+"[^\n]*?\\+"|\\+'[^\n]*?\\+'|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|["'][^\n]*)|(?:(?:basic|bearer|digest|token)[ \t]+)?[^\s&]+)`;
+const VALUE = String.raw`(?:[bru]?(?:\\+"[^\n]*?\\"|\\+'[^\n]*?\\'|\\+["'][^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|["'][^\n]*)|(?:(?:basic|bearer|digest|token)[ \t]+)?[^\s&]+)`;
 const VALUE_PATTERN = new RegExp(VALUE, "iy");
 const REST_OF_LINE = /(?!["'])[^\s][^\n]*/y;
 const NAME_AND_SEPARATOR =
@@ -116,14 +121,22 @@ export function redact(input) {
   // Private keys. A block cut off at either end is removed up to that end of the text.
   text = text
     .replace(
-      /-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|$)/g,
+      /-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20}-----[\s\S]*?(?:-----END [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20}-----|$)/g,
       REDACTED,
     )
-    .replace(/^[\s\S]*-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----/, REDACTED);
+    .replace(
+      /^[\s\S]*-----END [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20}-----/,
+      REDACTED,
+    );
 
   // URLs: the whole query string (and fragment), then user:password@.
   text = text
-    .replace(/(https?:\/\/[^\s?"<>`]*)\?[^\s"<>`]*/gi, `$1?${REDACTED}`)
+    .replace(/https?:\/\/[^\s"<>`]*/gi, (url) => {
+      const queryStart = url.indexOf("?");
+      return queryStart === -1
+        ? url
+        : `${url.slice(0, queryStart)}?${REDACTED}`;
+    })
     .replace(/(:\/\/)[^\s/]*@/g, `$1${REDACTED}@`);
 
   for (const pattern of TOKEN_PATTERNS) {
@@ -173,6 +186,26 @@ function parseLog(log) {
   return entries;
 }
 
+// Keeps the start of a long line, because a name comes before its secret value. The word at
+// the cut is dropped too: half a token or URL may no longer match a pattern.
+function limitLine(line) {
+  if (line.length <= MAX_LINE_LENGTH) return line;
+  const kept = line.slice(0, MAX_LINE_LENGTH).replace(/(?<!\S)\S+$/, "");
+  return `${kept}[long line cut]`;
+}
+
+// Keeps whole lines from the end of the log, up to MAX_REDACT_LENGTH characters.
+function limitLines(text) {
+  const lines = stripInvisibleCharacters(text).split("\n").map(limitLine);
+  let length = 0;
+  let start = lines.length;
+  while (start > 0 && length + lines[start - 1].length < MAX_REDACT_LENGTH) {
+    start -= 1;
+    length += lines[start].length + 1;
+  }
+  return lines.slice(start).join("\n");
+}
+
 // Picks the failed step's output up to its last error, redacts it, then shortens it.
 export function extractErrorExcerpt(log, step) {
   let entries = parseLog(log);
@@ -193,10 +226,12 @@ export function extractErrorExcerpt(log, step) {
   }
 
   const text = redact(
-    entries
-      .slice(-MAX_LOG_LINES)
-      .map((entry) => entry.text)
-      .join("\n"),
+    limitLines(
+      entries
+        .slice(-MAX_LOG_LINES)
+        .map((entry) => entry.text)
+        .join("\n"),
+    ),
   )
     // The script and env that GitHub echoes before each step are noise here.
     .replace(/^##\[group\]Run [\s\S]*?^##\[endgroup\]$/gm, "")

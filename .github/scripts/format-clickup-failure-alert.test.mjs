@@ -12,6 +12,8 @@ import {
   findFailedStep,
   formatMessage,
   MAX_EXCERPT_LENGTH,
+  MAX_LINE_LENGTH,
+  MAX_REDACT_LENGTH,
   redact,
   truncateStart,
 } from "./format-clickup-failure-alert.mjs";
@@ -147,23 +149,42 @@ describe("redact: key/value pairs", () => {
     assert.equal(redact(once), once);
   });
 
-  it("stays fast on very long lines", () => {
-    const started = Date.now();
-    for (const text of [
-      "a",
-      "a-",
-      "key",
-      "key ",
-      '\\"',
-      "eyJ",
-      "://",
-      "https://",
-      "--a ",
-    ]) {
-      redact(text.repeat(100_000 / text.length));
-    }
-    assert.ok(Date.now() - started < 5000);
+  it("redacts escaped quotes that never close", () => {
+    assert.equal(redact('token=\\"hunter2 hunter2'), "token=[REDACTED]");
   });
+});
+
+describe("stays fast on very long lines", () => {
+  // Linear patterns need a few milliseconds here. Quadratic ones need seconds.
+  for (const text of [
+    "eyJ",
+    "eyJ.",
+    "https://",
+    "https://a",
+    "a",
+    "a-",
+    "key",
+    "key ",
+    "key=",
+    '\\"',
+    "key=\\\"x key=\\'y ",
+    "\\",
+    "://",
+    "--a ",
+    "-----BEGIN ",
+    "-----END ",
+    "PRIVATE KEY",
+  ]) {
+    for (const prefix of ["", 'key=\\"', "-----BEGIN ", "-----END "]) {
+      it(`${JSON.stringify(prefix)} then repeated ${JSON.stringify(text)}`, () => {
+        const line = prefix + text.repeat(100_000 / text.length);
+        const started = performance.now();
+        redact(line);
+        const elapsed = performance.now() - started;
+        assert.ok(elapsed < 250, `took ${Math.round(elapsed)} ms`);
+      });
+    }
+  }
 });
 
 describe("redact: headers", () => {
@@ -230,6 +251,22 @@ describe("redact: known token formats", () => {
   }
 });
 
+describe("redact: JWT position", () => {
+  const jwt = fake(
+    "ey",
+    "JhbGciOiJIUzI1NiJ9.",
+    "ey",
+    "JzdWIiOiIxMjM0In0.",
+    "sig",
+  );
+  it("finds a JWT joined to other text", () => {
+    for (const text of [`jwt_${jwt}`, `x-${jwt}`, `a.${jwt}`, `eyJeyJ${jwt}`]) {
+      const result = redact(text);
+      assert.ok(!/eyJ|sig/.test(result), `${text} -> ${result}`);
+    }
+  });
+});
+
 describe("redact: private keys", () => {
   for (const type of ["", "RSA ", "EC ", "OPENSSH ", "ENCRYPTED "]) {
     it(`redacts a ${type || "PKCS8 "}block`, () => {
@@ -263,6 +300,13 @@ describe("redact: URLs", () => {
     assert.equal(
       redact('url="http://x.com/a?b=c"'),
       'url="http://x.com/a?[REDACTED]"',
+    );
+  });
+
+  it("redacts a query string after joined URLs", () => {
+    assert.equal(
+      redact("https://a.com,https://b.com?x=hunter2"),
+      "https://a.com,https://b.com?[REDACTED]",
     );
   });
 
@@ -344,6 +388,54 @@ describe("extractErrorExcerpt", () => {
     assert.ok(excerpt.length <= MAX_EXCERPT_LENGTH);
     assert.ok(!excerpt.includes("s3cr3t"));
     assert.equal(truncateStart("x".repeat(600)).length, MAX_EXCERPT_LENGTH);
+  });
+});
+
+describe("extractErrorExcerpt: size limits", () => {
+  const excerptOf = (text) =>
+    extractErrorExcerpt(`${at(12, text)}\n${at(12, "##[error]failed")}`, STEP);
+
+  it("cuts a long line at a space", () => {
+    const line = `start ${"x".repeat(MAX_LINE_LENGTH * 2)}`;
+    assert.equal(excerptOf(line), "start [long line cut]\nError: failed");
+    assert.equal(
+      excerptOf("x".repeat(MAX_LINE_LENGTH * 2)),
+      "[long line cut]\nError: failed",
+    );
+  });
+
+  it("does not leak a secret that crosses the cut", () => {
+    const padding = "y".repeat(MAX_LINE_LENGTH - 20);
+    for (const secret of [
+      `token=${"hunter2".repeat(20)}`,
+      `Cookie: ${"a=hunter2; ".repeat(20)}`,
+      `password="${"hunter2 ".repeat(20)}"`,
+      `{\\"password\\":\\"${"hunter2 ".repeat(20)}\\"}`,
+      `https://user:${"hunter2".repeat(20)}@x.com`,
+      fake("gh", "p_", "hunter2".repeat(20)),
+    ]) {
+      const excerpt = excerptOf(`${padding} ${secret}`);
+      assert.ok(!excerpt.includes("hunter"), excerpt);
+    }
+  });
+
+  it("keeps the end of a log over the total limit", () => {
+    const lines = Array.from({ length: 1500 }, (_, i) =>
+      at(12, `line ${i} ${"z ".repeat(1000)}`),
+    );
+    const log = [...lines, at(12, "##[error]failed")].join("\n");
+    assert.ok(log.length > MAX_REDACT_LENGTH);
+    assert.match(extractErrorExcerpt(log, STEP), /Error: failed$/);
+  });
+
+  it("handles a 10 MB line quickly", () => {
+    for (const text of ["eyJ", "https://", "x "]) {
+      const line = text.repeat(10_000_000 / text.length);
+      const started = performance.now();
+      assert.match(excerptOf(line), /Error: failed$/);
+      const elapsed = performance.now() - started;
+      assert.ok(elapsed < 2000, `took ${Math.round(elapsed)} ms`);
+    }
   });
 });
 
