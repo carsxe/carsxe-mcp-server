@@ -419,6 +419,47 @@ describe("extractErrorExcerpt: size limits", () => {
     }
   });
 
+  describe("removes a private key with no END when a limit hits its BEGIN", () => {
+    const begin = pem("RSA ").split("\n")[0];
+    const body = Array(5).fill(PEM_BODY);
+    const cases = {
+      "BEGIN is after the line cut": [
+        `${"x ".repeat(MAX_LINE_LENGTH)}${begin}`,
+        ...body,
+      ],
+      "the line cut splits BEGIN": [
+        `${"x".repeat(MAX_LINE_LENGTH - 15)} ${begin}`,
+        ...body,
+      ],
+      "the line cut splits BEGIN, with a color code inside it": [
+        `${"x".repeat(MAX_LINE_LENGTH - 15)} ${begin.replace("RSA", "\u001b[31mRSA")}`,
+        ...body,
+      ],
+      "the total limit drops BEGIN": [
+        begin,
+        ...Array(Math.ceil(MAX_REDACT_LENGTH / 1000) + 5).fill(
+          PEM_BODY.repeat(32),
+        ),
+        ...body,
+      ],
+      "the line count limit drops BEGIN": [
+        begin,
+        ...Array(2100).fill("QUJD"),
+        ...body,
+      ],
+    };
+    for (const [name, lines] of Object.entries(cases)) {
+      it(name, () => {
+        const log = [...lines, "##[error]failed"]
+          .map((line) => at(12, line))
+          .join("\n");
+        const excerpt = extractErrorExcerpt(log, STEP);
+        assert.ok(!excerpt.includes(PEM_BODY.slice(0, 8)), excerpt);
+        assert.ok(!excerpt.includes("QUJD"), excerpt);
+      });
+    }
+  });
+
   it("keeps the end of a log over the total limit", () => {
     const lines = Array.from({ length: 1500 }, (_, i) =>
       at(12, `line ${i} ${"z ".repeat(1000)}`),
@@ -429,7 +470,7 @@ describe("extractErrorExcerpt: size limits", () => {
   });
 
   it("handles a 10 MB line quickly", () => {
-    for (const text of ["eyJ", "https://", "x "]) {
+    for (const text of ["eyJ", "https://", "x ", "-----BEGIN "]) {
       const line = text.repeat(10_000_000 / text.length);
       const started = performance.now();
       assert.match(excerptOf(line), /Error: failed$/);

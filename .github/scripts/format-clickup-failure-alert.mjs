@@ -58,6 +58,9 @@ const TOKEN_PATTERNS = [
   /(?<![\w-])(?=[\w-]*\.eyJ)[\w-]*?eyJ[\w-]*\.eyJ[\w.-]*/g,
 ];
 
+const PEM_MARKER =
+  /-----(BEGIN|END) [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20}-----/g;
+
 const VALUE = String.raw`(?:[bru]?(?:\\+"[^\n]*?\\"|\\+'[^\n]*?\\'|\\+["'][^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|["'][^\n]*)|(?:(?:basic|bearer|digest|token)[ \t]+)?[^\s&]+)`;
 const VALUE_PATTERN = new RegExp(VALUE, "iy");
 const REST_OF_LINE = /(?!["'])[^\s][^\n]*/y;
@@ -115,19 +118,27 @@ function stripInvisibleCharacters(text) {
     .replace(INVISIBLE_CHARACTER, "");
 }
 
-export function redact(input) {
-  let text = stripInvisibleCharacters(String(input ?? ""));
+// Removes private keys in one pass. A block with no END is removed up to the end of the text,
+// and an END with no BEGIN removes everything before it.
+function redactPem(text) {
+  let result = "";
+  let position = 0;
+  let inKey = false;
+  for (const marker of text.matchAll(PEM_MARKER)) {
+    if (marker[1] === "BEGIN") {
+      if (!inKey) result += text.slice(position, marker.index) + REDACTED;
+      inKey = true;
+    } else {
+      if (!inKey) result = REDACTED;
+      inKey = false;
+      position = marker.index + marker[0].length;
+    }
+  }
+  return inKey ? result : result + text.slice(position);
+}
 
-  // Private keys. A block cut off at either end is removed up to that end of the text.
-  text = text
-    .replace(
-      /-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20}-----[\s\S]*?(?:-----END [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20}-----|$)/g,
-      REDACTED,
-    )
-    .replace(
-      /^[\s\S]*-----END [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20}-----/,
-      REDACTED,
-    );
+export function redact(input) {
+  let text = redactPem(stripInvisibleCharacters(String(input ?? "")));
 
   // URLs: the whole query string (and fragment), then user:password@.
   text = text
@@ -194,9 +205,10 @@ function limitLine(line) {
   return `${kept}[long line cut]`;
 }
 
-// Keeps whole lines from the end of the log, up to MAX_REDACT_LENGTH characters.
+// Keeps whole lines from the end of the log, up to MAX_LOG_LINES and MAX_REDACT_LENGTH.
+// Run redactPem() first: a key covers many lines, and a limit can drop its BEGIN line.
 function limitLines(text) {
-  const lines = stripInvisibleCharacters(text).split("\n").map(limitLine);
+  const lines = text.split("\n").slice(-MAX_LOG_LINES).map(limitLine);
   let length = 0;
   let start = lines.length;
   while (start > 0 && length + lines[start - 1].length < MAX_REDACT_LENGTH) {
@@ -225,14 +237,10 @@ export function extractErrorExcerpt(log, step) {
     entries = entries.slice(0, lastError + 1);
   }
 
-  const text = redact(
-    limitLines(
-      entries
-        .slice(-MAX_LOG_LINES)
-        .map((entry) => entry.text)
-        .join("\n"),
-    ),
-  )
+  const output = stripInvisibleCharacters(
+    entries.map((entry) => entry.text).join("\n"),
+  );
+  const text = redact(limitLines(redactPem(output)))
     // The script and env that GitHub echoes before each step are noise here.
     .replace(/^##\[group\]Run [\s\S]*?^##\[endgroup\]$/gm, "")
     .replace(/^##\[(?:group|endgroup|debug|command)\]/gm, "")
