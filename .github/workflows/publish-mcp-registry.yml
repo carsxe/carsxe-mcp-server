@@ -59,11 +59,12 @@ jobs:
   alert:
     name: Alert ClickUp on failure
     needs: publish
-    if: failure()
+    if: always() && (needs.publish.result == 'failure' || needs.publish.result == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: read # failed job's steps and logs
+      checks: read # failed job's error annotations
       contents: read # checkout of the local action
     steps:
       - name: Checkout

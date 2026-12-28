@@ -86,11 +86,12 @@ jobs:
   alert:
     name: Alert ClickUp on failure
     needs: [staging, prod]
-    if: always() && (needs.staging.result == 'failure' || needs.prod.result == 'failure')
+    if: always() && (needs.staging.result == 'failure' || needs.staging.result == 'cancelled' || needs.prod.result == 'failure' || needs.prod.result == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: read # failed job's steps and logs
+      checks: read # failed job's error annotations
       contents: read # checkout of the local action
     steps:
       - name: Checkout
@@ -104,4 +105,4 @@ jobs:
         with:
           clickup-token: ${{ secrets.CLICKUP_TOKEN }}
           workflow: deploy
-          job: ${{ needs.staging.result == 'failure' && 'staging' || 'prod' }}
+          job: ${{ (needs.staging.result == 'failure' || needs.staging.result == 'cancelled') && 'staging' || 'prod' }}

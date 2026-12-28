@@ -2,7 +2,8 @@ name: Notify ClickUp of a workflow failure
 description: >-
   Posts a redacted failure alert to ClickUp chat. Run it from a separate job that
   `needs:` the failed job, so that job's logs are complete. The calling job needs
-  `actions: read`, and `contents: read` for the checkout.
+  `actions: read` (jobs and logs), `checks: read` (error annotations), and
+  `contents: read` for the checkout.
 
 inputs:
   clickup-token:
@@ -10,7 +11,7 @@ inputs:
     required: false
     default: ""
   github-token:
-    description: "Token with `actions: read`, used to read the failed step and its log."
+    description: "Token with `actions: read` and `checks: read`, used to read the failed step, its annotations and its log."
     required: false
     default: ${{ github.token }}
   workflow:

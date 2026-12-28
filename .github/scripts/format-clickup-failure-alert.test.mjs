@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  API_BUDGET_MS,
   buildMessage,
+  extractAnnotationExcerpt,
   extractErrorExcerpt,
-  findFailedJob,
+  findFailedJobs,
   findFailedStep,
   formatMessage,
   MAX_EXCERPT_LENGTH,
@@ -480,21 +482,27 @@ describe("extractErrorExcerpt: size limits", () => {
   });
 });
 
-describe("findFailedJob and findFailedStep", () => {
-  it("finds the first failure", () => {
+describe("findFailedJobs and findFailedStep", () => {
+  it("finds the failures", () => {
     const failed = {
       conclusion: "failure",
       steps: [{ conclusion: "success" }, STEP],
     };
-    assert.equal(
-      findFailedJob([{ conclusion: "success" }, { conclusion: null }, failed]),
-      failed,
+    const timedOut = { conclusion: "timed_out" };
+    assert.deepEqual(
+      findFailedJobs([
+        { conclusion: "success" },
+        failed,
+        { conclusion: null },
+        timedOut,
+      ]),
+      [failed, timedOut],
     );
     assert.equal(findFailedStep(failed), STEP);
   });
 
-  it("returns undefined when nothing failed", () => {
-    assert.equal(findFailedJob([{ conclusion: "skipped" }]), undefined);
+  it("finds nothing when nothing failed", () => {
+    assert.deepEqual(findFailedJobs([{ conclusion: "skipped" }]), []);
     assert.equal(findFailedStep(undefined), undefined);
   });
 });
@@ -503,11 +511,11 @@ describe("formatMessage", () => {
   it("includes every field", () => {
     assert.equal(
       formatMessage({
-        excerpt: "boom",
+        failures: [
+          { excerpt: "boom", job: "publish", step: "Validate server.json" },
+        ],
         integration: "mcp-server",
-        job: "publish",
         runUrl: RUN_URL,
-        step: "Validate server.json",
         version: "v1.2.0",
         workflow: "publish-mcp-registry",
       }),
@@ -534,7 +542,7 @@ describe("formatMessage", () => {
 
   it("stops values from breaking out of the markdown", () => {
     const message = formatMessage({
-      excerpt: "```\n[@all](#user_mention#1)",
+      failures: [{ excerpt: "```\n[@all](#user_mention#1)" }],
       runUrl: RUN_URL,
       version: "v1`\n[x](y)",
       workflow: "deploy",
@@ -546,11 +554,9 @@ describe("formatMessage", () => {
   it("redacts every field", () => {
     const secret = "token=hunter2";
     const message = formatMessage({
-      excerpt: secret,
+      failures: [{ excerpt: secret, job: secret, step: secret }],
       integration: secret,
-      job: secret,
       runUrl: RUN_URL,
-      step: secret,
       version: secret,
       workflow: secret,
     });
@@ -558,54 +564,281 @@ describe("formatMessage", () => {
   });
 });
 
-describe("buildMessage", () => {
-  it("reads the failed step and its log from the GitHub API", async () => {
-    const urls = [];
-    const message = await buildMessage(ENV, async (url) => {
+const annotation = (message, annotation_level = "failure") => ({
+  annotation_level,
+  message,
+});
+const GENERIC = annotation("Process completed with exit code 1.");
+
+describe("extractAnnotationExcerpt", () => {
+  it("keeps only useful failures", () => {
+    assert.equal(
+      extractAnnotationExcerpt([
+        GENERIC,
+        annotation("old Node", "warning"),
+        annotation("hi", "notice"),
+        annotation("one"),
+        annotation("two"),
+      ]),
+      "one\ntwo",
+    );
+  });
+
+  it("is empty when nothing is useful", () => {
+    for (const annotations of [
+      [],
+      [GENERIC],
+      [annotation("Process completed with exit code 128")],
+      [annotation(" \u001b[31mProcess completed with exit code 1.\u001b[0m\n")],
+      [annotation(" \n\t"), annotation(""), annotation(null)],
+      [annotation("careful", "warning"), {}, null],
+    ]) {
+      assert.equal(extractAnnotationExcerpt(annotations), "");
+    }
+  });
+
+  it("redacts secrets before it cuts", () => {
+    for (const [prefix, secret] of [
+      ["", fake("cxe_", "test_", FILLER)],
+      ["", fake("gh", "p_", FILLER)],
+      ["Authorization: Bearer ", FILLER],
+      ["https://api.carsxe.com/specs?vin=", FILLER],
+    ]) {
+      // The cut lands before, inside and after the secret.
+      for (let padding = 400; padding <= 500; padding += 1) {
+        const text = `${"x".repeat(padding)} ${prefix}${secret} ${"y ".repeat(300)}`;
+        const excerpt = extractAnnotationExcerpt([annotation(text)]);
+        assert.ok(excerpt.length <= MAX_EXCERPT_LENGTH);
+        assert.ok(!excerpt.includes(secret.slice(0, 6)), excerpt);
+        assert.ok(!excerpt.includes(FILLER.slice(0, 4)), excerpt);
+      }
+    }
+  });
+
+  it("redacts a private key spread over annotations", () => {
+    const lines = pem("RSA ").split("\n");
+    assert.equal(
+      extractAnnotationExcerpt(lines.map((line) => annotation(line))),
+      "[REDACTED]",
+    );
+  });
+});
+
+const API = "https://api.github.com/repos/carsxe/carsxe-mcp-server";
+const JOBS_URL = `${API}/actions/runs/42/attempts/2/jobs?per_page=100`;
+const ANNOTATIONS_URL = `${API}/check-runs/7/annotations?per_page=100`;
+const LOG_URL = `${API}/actions/jobs/7/logs`;
+const JOBS = {
+  jobs: [
+    { conclusion: "failure", id: 7, name: "Deploy staging", steps: [STEP] },
+  ],
+};
+
+// Runs buildMessage with a fake clock. Each handler returns a Response or throws.
+async function run(t, handlers = {}) {
+  const urls = [];
+  const sleeps = [];
+  const events = [];
+  const output = t.mock.method(console, "log", () => {});
+  const clock = {
+    time: 1000,
+    now: () => clock.time,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      events.push(ms);
+      clock.time += ms;
+    },
+  };
+  const responses = {
+    [JOBS_URL]: () => Response.json(JOBS),
+    [ANNOTATIONS_URL]: () => Response.json([]),
+    [LOG_URL]: () => new Response(LOG),
+    ...handlers,
+  };
+  const message = await buildMessage(
+    ENV,
+    async (url) => {
       urls.push(url);
-      return url.endsWith("/logs")
-        ? new Response(LOG)
-        : Response.json({
-            jobs: [
-              {
-                conclusion: "failure",
-                id: 7,
-                name: "Deploy staging",
-                steps: [STEP],
-              },
-            ],
-          });
+      events.push(url);
+      return responses[url](clock);
+    },
+    clock,
+  );
+  const printed = output.mock.calls.map((call) => call.arguments.join(" "));
+  output.mock.restore();
+  const elapsed = clock.time - 1000;
+  return { elapsed, events, message, printed, sleeps, urls };
+}
+
+describe("buildMessage", () => {
+  it("uses a useful annotation and does not read the log", async (t) => {
+    const { message, urls } = await run(t, {
+      [ANNOTATIONS_URL]: () =>
+        Response.json([GENERIC, annotation("push failed, token=hunter2")]),
     });
-    const base =
-      "https://api.github.com/repos/carsxe/carsxe-mcp-server/actions";
-    assert.deepEqual(urls, [
-      `${base}/runs/42/attempts/2/jobs?per_page=100`,
-      `${base}/jobs/7/logs`,
-    ]);
+    assert.deepEqual(urls, [JOBS_URL, ANNOTATIONS_URL]);
     assert.match(message, /`deploy \/ staging`/);
     assert.match(message, /Failed step:\*\* `Deploy staging`/);
-    assert.match(message, /revision failed, token=\[REDACTED\]/);
+    assert.match(message, /```\npush failed, token=\[REDACTED\]\n```/);
     assert.ok(message.endsWith(RUN_URL));
   });
 
-  it("still builds an alert when the GitHub API fails", async () => {
-    const message = await buildMessage(
-      ENV,
-      async () => new Response("", { status: 503 }),
+  it("reads the log when no annotation is useful", async (t) => {
+    for (const annotations of [
+      [],
+      [GENERIC],
+      [annotation("careful", "warning")],
+    ]) {
+      const { message, urls } = await run(t, {
+        [ANNOTATIONS_URL]: () => Response.json(annotations),
+      });
+      assert.deepEqual(urls, [JOBS_URL, ANNOTATIONS_URL, LOG_URL]);
+      assert.match(message, /revision failed, token=\[REDACTED\]/);
+    }
+  });
+
+  it("reads the log when the annotations fail", async (t) => {
+    for (const status of [403, 404]) {
+      const { message, urls } = await run(t, {
+        [ANNOTATIONS_URL]: () => new Response("", { status }),
+      });
+      assert.deepEqual(urls, [
+        JOBS_URL,
+        ANNOTATIONS_URL,
+        ANNOTATIONS_URL,
+        LOG_URL,
+      ]);
+      assert.match(message, /revision failed/);
+    }
+  });
+
+  it("waits longer each time for a log that is not ready", async (t) => {
+    let calls = 0;
+    const { message, sleeps } = await run(t, {
+      [LOG_URL]: () => {
+        calls += 1;
+        return calls < 5
+          ? new Response("", { status: 404 })
+          : new Response(LOG);
+      },
+    });
+    assert.deepEqual(sleeps, [5_000, 10_000, 20_000, 40_000]);
+    assert.match(message, /revision failed/);
+  });
+
+  it("keeps the step name when the log never arrives", async (t) => {
+    const { message, urls } = await run(t, {
+      [LOG_URL]: () => new Response("", { status: 404 }),
+    });
+    assert.equal(urls.filter((url) => url === LOG_URL).length, 5);
+    assert.match(message, /Failed step:\*\* `Deploy staging`/);
+  });
+
+  it("shares the log backoff between the pending jobs", async (t) => {
+    const names = ["never", "annotated", "ready", "second"];
+    const attempts = {};
+    const logOf = (id, readyAt) => () => {
+      attempts[id] = (attempts[id] ?? 0) + 1;
+      return attempts[id] < readyAt
+        ? new Response("", { status: 404 })
+        : new Response(at(12, `##[error]from log ${id}`));
+    };
+    const annotationsUrl = (id) =>
+      `${API}/check-runs/${id}/annotations?per_page=100`;
+    const logUrl = (id) => `${API}/actions/jobs/${id}/logs`;
+    const { elapsed, events, message, sleeps } = await run(t, {
+      [JOBS_URL]: () =>
+        Response.json({
+          jobs: names.map((name, index) => ({
+            conclusion: "failure",
+            id: index + 1,
+            name,
+            steps: [STEP],
+          })),
+        }),
+      [annotationsUrl(1)]: () => Response.json([GENERIC]),
+      [annotationsUrl(2)]: () =>
+        Response.json([annotation("from the annotation")]),
+      [annotationsUrl(3)]: () => Response.json([]),
+      [annotationsUrl(4)]: () => Response.json([]),
+      [logUrl(1)]: logOf(1, Number.POSITIVE_INFINITY),
+      [logUrl(3)]: logOf(3, 1),
+      [logUrl(4)]: logOf(4, 2),
+    });
+    assert.deepEqual(events, [
+      JOBS_URL,
+      ...[1, 2, 3, 4].map(annotationsUrl),
+      ...[1, 3, 4].map(logUrl),
+      5_000,
+      ...[1, 4].map(logUrl),
+      10_000,
+      logUrl(1),
+      20_000,
+      logUrl(1),
+      40_000,
+      logUrl(1),
+    ]);
+    assert.deepEqual(sleeps, [5_000, 10_000, 20_000, 40_000]);
+    assert.ok(elapsed <= API_BUDGET_MS);
+    const sections = message.split("\n\n");
+    assert.equal(sections.length, 4);
+    for (const [index, excerpt] of [
+      "n/a",
+      "from the annotation",
+      "Error: from log 3",
+      "Error: from log 4",
+    ].entries()) {
+      assert.ok(sections[index].includes(`\`deploy / ${names[index]}\``));
+      assert.ok(sections[index].includes(`\`\`\`\n${excerpt}\n\`\`\``));
+    }
+  });
+
+  it("logs only the status code or error name of a failed attempt", async (t) => {
+    const { printed } = await run(t, {
+      // Not JSON, so the parse error quotes the body.
+      [ANNOTATIONS_URL]: () => new Response("hunter2 body"),
+      [LOG_URL]: () =>
+        new Response("hunter2 body", { status: 404, statusText: "hunter2" }),
+    });
+    assert.equal(printed.length, 7);
+    assert.equal(
+      printed[0],
+      "::warning::Could not read the annotations (attempt 1/2): SyntaxError",
     );
+    assert.equal(
+      printed[2],
+      "::warning::Could not read the job log (attempt 1/5): HTTP 404",
+    );
+    assert.ok(!printed.join("\n").includes("hunter2"));
+  });
+
+  it("stays within the shared budget when every call is slow", async (t) => {
+    const timeouts = [];
+    t.mock.method(AbortSignal, "timeout", (ms) => {
+      timeouts.push(ms);
+      return new AbortController().signal;
+    });
+    const slow = (clock) => {
+      clock.time += timeouts.at(-1);
+      throw new DOMException("hunter2", "TimeoutError");
+    };
+    const { elapsed, message, printed } = await run(t, {
+      [ANNOTATIONS_URL]: slow,
+      [LOG_URL]: slow,
+    });
+    assert.equal(API_BUDGET_MS, 150_000);
+    assert.ok(elapsed <= API_BUDGET_MS, `took ${elapsed} ms`);
+    assert.ok(timeouts.every((ms) => ms > 0 && ms <= 20_000));
+    assert.match(printed[0], /: TimeoutError$/);
+    assert.match(message, /Failed step:\*\* `Deploy staging`/);
+  });
+
+  it("still builds an alert when the GitHub API fails", async (t) => {
+    const { message } = await run(t, {
+      [JOBS_URL]: () => new Response("", { status: 503 }),
+    });
     assert.match(message, /Failed step:\*\* n\/a/);
     assert.ok(message.endsWith(RUN_URL));
-  });
-
-  it("keeps the step name when only the log is missing", async () => {
-    const message = await buildMessage(ENV, async (url) =>
-      url.endsWith("/logs")
-        ? new Response("", { status: 404 })
-        : Response.json({
-            jobs: [{ conclusion: "failure", id: 7, steps: [STEP] }],
-          }),
-    );
-    assert.match(message, /Failed step:\*\* `Deploy staging`/);
   });
 });
 

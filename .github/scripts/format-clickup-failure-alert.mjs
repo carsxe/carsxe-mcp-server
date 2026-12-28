@@ -2,7 +2,10 @@
 // Used by .github/actions/notify-clickup-failure. Plain Node with no dependencies, so the
 // alert job does not need `npm ci`.
 //
-// Everything read from the run (logs, step names, refs) goes through redact() BEFORE it is
+// The failed job's error annotations are used first, because GitHub serves them sooner than
+// the log. The log is read only when no annotation is useful.
+//
+// Everything read from the run (annotations, logs, step names, refs) goes through redact() BEFORE it is
 // shortened, so a cut can never leave half a secret that no longer matches a pattern.
 import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
@@ -15,6 +18,12 @@ const MAX_LOG_LINES = 2000;
 export const MAX_LINE_LENGTH = 4000;
 export const MAX_REDACT_LENGTH = 100_000;
 const REQUEST_TIMEOUT_MS = 20_000;
+// Shared by every API call, so the alert is sent well before the job's 5 minute limit.
+export const API_BUDGET_MS = 150_000;
+// Waits between attempts.
+const ANNOTATIONS_DELAYS_MS = [2_000];
+const LOG_DELAYS_MS = [5_000, 10_000, 20_000, 40_000];
+const GENERIC_ERROR = /^Process completed with exit code \d+\.?$/;
 const REDACTED = "[REDACTED]";
 const NOT_AVAILABLE = "n/a";
 
@@ -169,8 +178,22 @@ export function truncateStart(text, maxLength = MAX_EXCERPT_LENGTH) {
     : `…${text.slice(text.length - maxLength + 1)}`;
 }
 
-export function findFailedJob(jobs) {
-  return jobs.find(
+// Returns the job's own error annotations, or "" when none of them is useful.
+export function extractAnnotationExcerpt(annotations) {
+  const messages = annotations
+    .filter((annotation) => annotation?.annotation_level === "failure")
+    .map(({ message }) => stripInvisibleCharacters(message ?? "").trim())
+    .filter((message) => message && !GENERIC_ERROR.test(message));
+  // Joined first, because a private key can be spread over several annotations.
+  const text = redact(messages.join("\n")).trim();
+  // Keeps the start, because an annotation begins with the error itself.
+  return text.length <= MAX_EXCERPT_LENGTH
+    ? text
+    : `${text.slice(0, MAX_EXCERPT_LENGTH - 1)}…`;
+}
+
+export function findFailedJobs(jobs) {
+  return jobs.filter(
     (job) => job.conclusion === "failure" || job.conclusion === "timed_out",
   );
 }
@@ -259,20 +282,11 @@ function formatField(value) {
   return text ? `\`${text.slice(0, MAX_FIELD_LENGTH)}\`` : NOT_AVAILABLE;
 }
 
-export function formatMessage({
-  workflow,
-  job,
-  integration,
-  version,
-  step,
-  excerpt,
-  runUrl,
-}) {
+function formatFailure({ workflow, job, integration, version, step, excerpt }) {
   const safeExcerpt = truncateStart(
     redact(excerpt).replaceAll("`", "'").trim(),
   );
   return [
-    "🚨 **GitHub Actions failure**",
     `**Workflow / job:** ${formatField([workflow, job].filter(Boolean).join(" / "))}`,
     `**Integration:** ${formatField(integration)}`,
     `**Version / tag / ref:** ${formatField(version)}`,
@@ -281,11 +295,32 @@ export function formatMessage({
     "```",
     safeExcerpt || NOT_AVAILABLE,
     "```",
+  ].join("\n");
+}
+
+// `failures` has one { job, step, excerpt } for each failed job.
+export function formatMessage({ failures = [{}], runUrl, ...shared }) {
+  return [
+    "🚨 **GitHub Actions failure**",
+    failures
+      .map((failure) => formatFailure({ ...shared, ...failure }))
+      .join("\n\n"),
     `**Run:** ${runUrl}`,
   ].join("\n");
 }
 
-async function githubRequest(path, env, fetchFn) {
+class HttpError extends Error {
+  constructor(status) {
+    super(`HTTP ${status}`);
+  }
+}
+
+// Never the message of another error: it can repeat the response, and this log is not redacted.
+function errorReason(error) {
+  return error instanceof HttpError ? error.message : error.name;
+}
+
+async function githubRequest(path, env, fetchFn, timeout) {
   const response = await fetchFn(
     `${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}${path}`,
     {
@@ -294,47 +329,120 @@ async function githubRequest(path, env, fetchFn) {
         Authorization: `Bearer ${env.GITHUB_TOKEN}`,
         "X-GitHub-Api-Version": "2022-11-28",
       },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeout),
     },
   );
   if (!response.ok) {
-    throw new Error(`GitHub API returned ${response.status}`);
+    throw new HttpError(response.status);
   }
   return response;
 }
 
 function warn(message) {
-  console.log(`::warning::${redact(message).replace(/\s+/g, " ")}`);
+  console.log(`::warning::${message}`);
+}
+
+const realClock = {
+  now: () => performance.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+};
+
+// Returns the result of each call(timeout), or undefined where it never worked.
+// Every pending call is tried once before each wait, so the calls share the waits and one
+// that keeps failing cannot starve the others.
+async function retryAll(what, calls, deadline, delays, clock) {
+  const results = calls.map(() => undefined);
+  let pending = [...calls.keys()];
+  const attempts = delays.length + 1;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const failed = [];
+    for (const index of pending) {
+      const remaining = Math.floor(deadline - clock.now());
+      if (remaining <= 0) {
+        warn(`Could not read ${what}: API time budget used up`);
+        return results;
+      }
+      try {
+        results[index] = await calls[index](
+          Math.min(REQUEST_TIMEOUT_MS, remaining),
+        );
+      } catch (error) {
+        warn(
+          `Could not read ${what} (attempt ${attempt}/${attempts}): ${errorReason(error)}`,
+        );
+        failed.push(index);
+      }
+    }
+    pending = failed;
+    if (pending.length === 0) break;
+    // Leave time for one more call before the deadline.
+    const wait = Math.min(
+      delays[attempt - 1] ?? 0,
+      deadline - clock.now() - REQUEST_TIMEOUT_MS,
+    );
+    if (wait > 0) await clock.sleep(wait);
+  }
+  return results;
 }
 
 // Never throws because of the GitHub API: a short alert is better than no alert.
-export async function buildMessage(env, fetchFn = fetch) {
-  let failedJob;
-  let failedStep;
-  let excerpt = "";
-  try {
-    const path = `/actions/runs/${env.GITHUB_RUN_ID}/attempts/${env.GITHUB_RUN_ATTEMPT}/jobs?per_page=100`;
-    const { jobs } = await (await githubRequest(path, env, fetchFn)).json();
-    failedJob = findFailedJob(jobs);
-    failedStep = findFailedStep(failedJob);
-    if (failedJob) {
-      const logs = await githubRequest(
-        `/actions/jobs/${failedJob.id}/logs`,
-        env,
-        fetchFn,
-      );
-      excerpt = extractErrorExcerpt(await logs.text(), failedStep);
-    }
-  } catch (error) {
-    warn(`Could not read all failure details: ${error.message}`);
-  }
+export async function buildMessage(env, fetchFn = fetch, clock = realClock) {
+  const deadline = clock.now() + API_BUDGET_MS;
+  // Reads one path for each item. The body is read inside each attempt, so the timeout and
+  // the retries cover it too.
+  const readAll = (what, items, pathOf, parse, delays) =>
+    retryAll(
+      what,
+      items.map((item) => async (timeout) => {
+        const response = await githubRequest(
+          pathOf(item),
+          env,
+          fetchFn,
+          timeout,
+        );
+        return parse(response, item);
+      }),
+      deadline,
+      delays,
+      clock,
+    );
 
+  const [failedJobs = []] = await readAll(
+    "the failed jobs",
+    [env],
+    (run) =>
+      `/actions/runs/${run.GITHUB_RUN_ID}/attempts/${run.GITHUB_RUN_ATTEMPT}/jobs?per_page=100`,
+    async (response) => findFailedJobs((await response.json()).jobs),
+    [],
+  );
+  // All annotations come first. Only jobs without a useful one need their log.
+  const annotations = await readAll(
+    "the annotations",
+    failedJobs,
+    (job) => `/check-runs/${job.id}/annotations?per_page=100`,
+    async (response) => extractAnnotationExcerpt(await response.json()),
+    ANNOTATIONS_DELAYS_MS,
+  );
+  const pendingJobs = failedJobs.filter((_, index) => !annotations[index]);
+  const logs = await readAll(
+    "the job log",
+    pendingJobs,
+    (job) => `/actions/jobs/${job.id}/logs`,
+    async (response, job) =>
+      extractErrorExcerpt(await response.text(), findFailedStep(job)),
+    LOG_DELAYS_MS,
+  );
+
+  const failures = failedJobs.map((job, index) => ({
+    excerpt: annotations[index] || logs[pendingJobs.indexOf(job)],
+    // ALERT_JOB names one job, so it cannot label several.
+    job: (failedJobs.length === 1 && env.ALERT_JOB) || job.name,
+    step: findFailedStep(job)?.name,
+  }));
   return formatMessage({
-    excerpt,
+    failures: failures.length > 0 ? failures : [{ job: env.ALERT_JOB }],
     integration: env.ALERT_INTEGRATION,
-    job: env.ALERT_JOB || failedJob?.name,
     runUrl: `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`,
-    step: failedStep?.name,
     version: env.ALERT_VERSION,
     workflow: env.ALERT_WORKFLOW,
   });
