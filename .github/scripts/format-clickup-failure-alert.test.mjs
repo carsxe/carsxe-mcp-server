@@ -1,0 +1,637 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  buildMessage,
+  extractErrorExcerpt,
+  findFailedJob,
+  findFailedStep,
+  formatMessage,
+  MAX_EXCERPT_LENGTH,
+  MAX_LINE_LENGTH,
+  MAX_REDACT_LENGTH,
+  redact,
+  truncateStart,
+} from "./format-clickup-failure-alert.mjs";
+
+// Fake tokens are put together at run time so secret scanners do not flag this file.
+const fake = (...parts) => parts.join("");
+const FILLER = "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5";
+const PEM_BODY = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC";
+const pem = (type, separator = "\n") =>
+  [
+    fake("-----BEGIN ", type, "PRIVATE KEY-----"),
+    PEM_BODY,
+    fake("-----END ", type, "PRIVATE KEY-----"),
+  ].join(separator);
+
+const RUN_URL = "https://github.com/carsxe/carsxe-mcp-server/actions/runs/42";
+const ENV = {
+  ALERT_INTEGRATION: "mcp-server",
+  ALERT_JOB: "staging",
+  ALERT_VERSION: "main",
+  ALERT_WORKFLOW: "deploy",
+  GITHUB_API_URL: "https://api.github.com",
+  GITHUB_REPOSITORY: "carsxe/carsxe-mcp-server",
+  GITHUB_RUN_ATTEMPT: "2",
+  GITHUB_RUN_ID: "42",
+  GITHUB_SERVER_URL: "https://github.com",
+  GITHUB_TOKEN: "test",
+};
+
+describe("redact: key/value pairs", () => {
+  const names = [
+    "key",
+    "api_key",
+    "apikey",
+    "token",
+    "access_token",
+    "secret",
+    "password",
+    "passwd",
+    "pwd",
+    "auth",
+    "authorization",
+    "sig",
+    "signature",
+    "private_key",
+    "client_secret",
+    "cookie",
+    "API_KEY",
+    "api-key",
+    "apiKey",
+    "clientSecret",
+    "CLICKUP_TOKEN",
+    "INTEGRATIONS_SYNC_TOKEN",
+    "GCP_SA_KEY_PROD",
+    "AWS_SECRET_ACCESS_KEY",
+    "authtoken",
+  ];
+  for (const name of names) {
+    it(`redacts ${name}`, () => {
+      for (const text of [
+        `${name}=hunter2`,
+        `${name}: hunter2`,
+        `${name} = hunter2`,
+        `${name} => hunter2`,
+        `${name}="hunter2 hunter2"`,
+        `${name}='hunter2 hunter2'`,
+        `${name}="hunter2 hunter2`,
+        `{"${name}":"hunter2 \\" hunter2"}`,
+        `{\\"${name}\\":\\"hunter2 hunter2\\"}`,
+        `{'${name}': b'hunter2 hunter2'}`,
+        `vin=1&${name}=hunter2&x=1`,
+        `--${name} hunter2`,
+        `--${name} "hunter2 hunter2"`,
+        `--${name}=hunter2`,
+      ]) {
+        const result = redact(text);
+        assert.ok(!result.includes("hunter2"), `${text} -> ${result}`);
+        assert.ok(result.includes("[REDACTED]"), result);
+        assert.ok(result.includes(name), result);
+      }
+    });
+  }
+
+  it("keeps values with punctuation from leaking their tail", () => {
+    assert.equal(redact("password=ab,hunter2;x"), "password=[REDACTED]");
+  });
+
+  it("keeps the JSON around a redacted value", () => {
+    assert.equal(
+      redact('{"token":"hunter2","error":"boom"}'),
+      '{"token":[REDACTED],"error":"boom"}',
+    );
+  });
+
+  it("finds a secret inside the value of a harmless name", () => {
+    for (const text of [
+      "ERROR: password=hunter2",
+      "error:token=hunter2",
+      "msg: Authorization: Bearer hunter2",
+      "> error: Cookie: a=1; b=hunter2",
+      'body="token: hunter2"',
+      '{"msg":"password=hunter2"}',
+      "run: --verbose x --token hunter2",
+      "--args '--token hunter2'",
+      "--retry 3 --password hunter2",
+      "a=b=secret=hunter2",
+    ]) {
+      const result = redact(text);
+      assert.ok(!result.includes("hunter2"), `${text} -> ${result}`);
+    }
+  });
+
+  it("leaves normal text alone", () => {
+    for (const text of [
+      "Error: Process completed with exit code 1.",
+      "ERROR: (gcloud.run.deploy) Revision mcp-00042 is not ready: container failed to start",
+      "src/keyboard.ts:12:3 monkey: banana, author: someone, tokenizer=fast",
+      "npm_config_registry is not set",
+    ]) {
+      assert.equal(redact(text), text);
+    }
+  });
+
+  it("handles empty input", () => {
+    assert.equal(redact(undefined), "");
+    assert.equal(redact(""), "");
+  });
+
+  it("gives the same result when run twice", () => {
+    const once = redact(
+      `Authorization: Bearer abc\ntoken="a b"\nhttps://u:p@x.com/a?key=1\n${pem("RSA ")}`,
+    );
+    assert.equal(redact(once), once);
+  });
+
+  it("redacts escaped quotes that never close", () => {
+    assert.equal(redact('token=\\"hunter2 hunter2'), "token=[REDACTED]");
+  });
+});
+
+describe("stays fast on very long lines", () => {
+  // Linear patterns need a few milliseconds here. Quadratic ones need seconds.
+  for (const text of [
+    "eyJ",
+    "eyJ.",
+    "https://",
+    "https://a",
+    "a",
+    "a-",
+    "key",
+    "key ",
+    "key=",
+    '\\"',
+    "key=\\\"x key=\\'y ",
+    "\\",
+    "://",
+    "--a ",
+    "-----BEGIN ",
+    "-----END ",
+    "PRIVATE KEY",
+  ]) {
+    for (const prefix of ["", 'key=\\"', "-----BEGIN ", "-----END "]) {
+      it(`${JSON.stringify(prefix)} then repeated ${JSON.stringify(text)}`, () => {
+        const line = prefix + text.repeat(100_000 / text.length);
+        const started = performance.now();
+        redact(line);
+        const elapsed = performance.now() - started;
+        assert.ok(elapsed < 250, `took ${Math.round(elapsed)} ms`);
+      });
+    }
+  }
+});
+
+describe("redact: headers", () => {
+  for (const [name, value] of [
+    ["Authorization", "Bearer hunter2.hunter2"],
+    ["authorization", "Basic aHVudGVyMg=="],
+    ["AUTHORIZATION", "basic hunter2"],
+    ["Authorization", 'Digest username="omit", response="hunter2"'],
+    ["Proxy-Authorization", "Basic hunter2"],
+    ["X-API-Key", "hunter2"],
+    ["x-api-key", "hunter2 hunter2"],
+    ["Cookie", "a=1; session=hunter2; b=hunter2"],
+    ["Set-Cookie", "session=hunter2; Path=/; HttpOnly"],
+  ]) {
+    it(`redacts the whole ${name}: ${value.split(" ")[0]} header`, () => {
+      assert.equal(
+        redact(`> ${name}: ${value}\nnext`),
+        `> ${name}: [REDACTED]\nnext`,
+      );
+      const curl = redact(`curl -H '${name}: ${value}'`);
+      assert.equal(curl, `curl -H '${name}: [REDACTED]`);
+    });
+  }
+
+  it("redacts a bearer token with no header name", () => {
+    assert.equal(redact("sent Bearer abcdefgh1234"), "sent Bearer [REDACTED]");
+  });
+});
+
+describe("redact: known token formats", () => {
+  const tokens = {
+    "AWS access key": fake("AK", "IA", "IOSFODNN7EXAMPLE"),
+    CarsXE: fake("cxe", "_live_", FILLER),
+    ClickUp: fake("pk", "_12345678_", FILLER.toUpperCase()),
+    "GitHub fine-grained": fake("github", "_pat_", FILLER, "_", FILLER),
+    "GitHub gho": fake("gh", "o_", FILLER),
+    "GitHub ghp": fake("gh", "p_", FILLER),
+    "GitHub ghs": fake("gh", "s_", FILLER),
+    "GitHub ghu": fake("gh", "u_", FILLER),
+    JWT: fake(
+      "ey",
+      "JhbGciOiJIUzI1NiJ9.",
+      "ey",
+      "JzdWIiOiIxMjM0In0.",
+      "abc-_123",
+    ),
+    "JWT without signature": fake(
+      "ey",
+      "JhbGciOiJub25lIn0.",
+      "ey",
+      "JzdWIiOiIxMjM0In0",
+    ),
+    npm: fake("npm", "_", FILLER),
+    PyPI: fake("pypi", "-AgEIcHlwaS5vcmc", FILLER, "-_", FILLER),
+  };
+  for (const [name, token] of Object.entries(tokens)) {
+    it(`redacts ${name}`, () => {
+      assert.equal(redact(`using ${token} now`), "using [REDACTED] now");
+      assert.equal(redact(`x/${token}`), "x/[REDACTED]");
+      // A color code in the middle must not hide the token.
+      const colored = `${token.slice(0, 12)}\u001b[31m${token.slice(12)}\u001b[0m`;
+      assert.equal(redact(colored), "[REDACTED]");
+    });
+  }
+});
+
+describe("redact: JWT position", () => {
+  const jwt = fake(
+    "ey",
+    "JhbGciOiJIUzI1NiJ9.",
+    "ey",
+    "JzdWIiOiIxMjM0In0.",
+    "sig",
+  );
+  it("finds a JWT joined to other text", () => {
+    for (const text of [`jwt_${jwt}`, `x-${jwt}`, `a.${jwt}`, `eyJeyJ${jwt}`]) {
+      const result = redact(text);
+      assert.ok(!/eyJ|sig/.test(result), `${text} -> ${result}`);
+    }
+  });
+});
+
+describe("redact: private keys", () => {
+  for (const type of ["", "RSA ", "EC ", "OPENSSH ", "ENCRYPTED "]) {
+    it(`redacts a ${type || "PKCS8 "}block`, () => {
+      assert.equal(
+        redact(`before\n${pem(type)}\nafter`),
+        "before\n[REDACTED]\nafter",
+      );
+    });
+  }
+
+  it("redacts a block with escaped newlines", () => {
+    assert.ok(
+      !redact(`{"private_key":"${pem("", "\\n")}"}`).includes(PEM_BODY),
+    );
+  });
+
+  it("redacts a block with a missing end or start", () => {
+    const [begin, body, end] = pem("RSA ").split("\n");
+    assert.equal(redact(`before\n${begin}\n${body}`), "before\n[REDACTED]");
+    assert.equal(redact(`${body}\n${end}\nafter`), "[REDACTED]\nafter");
+  });
+});
+
+describe("redact: URLs", () => {
+  it("replaces the whole query string", () => {
+    assert.equal(
+      redact("GET https://api.carsxe.com/specs?key=abc&vin=WBA123#top failed"),
+      "GET https://api.carsxe.com/specs?[REDACTED] failed",
+    );
+    assert.equal(redact("HTTP://x.com?a=1"), "HTTP://x.com?[REDACTED]");
+    assert.equal(
+      redact('url="http://x.com/a?b=c"'),
+      'url="http://x.com/a?[REDACTED]"',
+    );
+  });
+
+  it("redacts a query string after joined URLs", () => {
+    assert.equal(
+      redact("https://a.com,https://b.com?x=hunter2"),
+      "https://a.com,https://b.com?[REDACTED]",
+    );
+  });
+
+  it("keeps a URL that has no query string", () => {
+    assert.equal(redact(`see ${RUN_URL}`), `see ${RUN_URL}`);
+  });
+
+  it("removes user and password", () => {
+    assert.equal(
+      redact("https://x-access-token:hunter2@github.com/carsxe/mono.git"),
+      "https://[REDACTED]@github.com/carsxe/mono.git",
+    );
+  });
+});
+
+const at = (second, text) =>
+  `2026-12-01T10:00:${String(second).padStart(2, "0")}.1234567Z ${text}`;
+const STEP = {
+  completed_at: "2026-12-01T10:00:20Z",
+  conclusion: "failure",
+  name: "Deploy staging",
+  started_at: "2026-12-01T10:00:10Z",
+};
+const LOG = [
+  `\ufeff${at(1, "##[group]Run actions/checkout@v4")}`,
+  at(1, "##[endgroup]"),
+  at(2, "##[error]an earlier step that was allowed to fail"),
+  at(10, "##[group]Run bash deploy/staging.sh"),
+  at(10, "bash deploy/staging.sh"),
+  at(10, "env:"),
+  at(10, "  PROJECT: visible-project"),
+  at(10, "##[endgroup]"),
+  at(12, "Deploying..."),
+  at(15, "\u001b[31mERROR:\u001b[0m revision failed, token=hunter2"),
+  at(20, "##[error]Process completed with exit code 1."),
+  at(20, "Post job cleanup."),
+  at(25, "cleanup output"),
+].join("\n");
+
+describe("extractErrorExcerpt", () => {
+  it("keeps only the failed step's output, up to the error", () => {
+    assert.equal(
+      extractErrorExcerpt(LOG, STEP),
+      [
+        "Deploying...",
+        "ERROR: revision failed, token=[REDACTED]",
+        "Error: Process completed with exit code 1.",
+      ].join("\n"),
+    );
+  });
+
+  it("works when the step is unknown", () => {
+    assert.match(extractErrorExcerpt(LOG, undefined), /exit code 1\.$/);
+  });
+
+  it("keeps the extra lines of a multi-line error", () => {
+    const log = [at(12, "##[error]first"), "second", at(12, "cleanup")].join(
+      "\n",
+    );
+    assert.equal(extractErrorExcerpt(log, STEP), "Error: first\nsecond");
+  });
+
+  it("redacts a private key printed over several log lines", () => {
+    const log = [...pem("RSA ").split("\n"), "##[error]bad key"].map((line) =>
+      at(12, line),
+    );
+    const excerpt = extractErrorExcerpt(log.join("\n"), STEP);
+    assert.equal(excerpt, "[REDACTED]\nError: bad key");
+  });
+
+  it("limits the length, and redacts before it cuts", () => {
+    const secret = "s3cr3t".repeat(20);
+    // The cut lands inside the secret, away from the "token=" that identifies it.
+    const log = at(
+      12,
+      `##[error]token=${secret} ${"x".repeat(MAX_EXCERPT_LENGTH - 30)}`,
+    );
+    const excerpt = extractErrorExcerpt(log, STEP);
+    assert.ok(excerpt.length <= MAX_EXCERPT_LENGTH);
+    assert.ok(!excerpt.includes("s3cr3t"));
+    assert.equal(truncateStart("x".repeat(600)).length, MAX_EXCERPT_LENGTH);
+  });
+});
+
+describe("extractErrorExcerpt: size limits", () => {
+  const excerptOf = (text) =>
+    extractErrorExcerpt(`${at(12, text)}\n${at(12, "##[error]failed")}`, STEP);
+
+  it("cuts a long line at a space", () => {
+    const line = `start ${"x".repeat(MAX_LINE_LENGTH * 2)}`;
+    assert.equal(excerptOf(line), "start [long line cut]\nError: failed");
+    assert.equal(
+      excerptOf("x".repeat(MAX_LINE_LENGTH * 2)),
+      "[long line cut]\nError: failed",
+    );
+  });
+
+  it("does not leak a secret that crosses the cut", () => {
+    const padding = "y".repeat(MAX_LINE_LENGTH - 20);
+    for (const secret of [
+      `token=${"hunter2".repeat(20)}`,
+      `Cookie: ${"a=hunter2; ".repeat(20)}`,
+      `password="${"hunter2 ".repeat(20)}"`,
+      `{\\"password\\":\\"${"hunter2 ".repeat(20)}\\"}`,
+      `https://user:${"hunter2".repeat(20)}@x.com`,
+      fake("gh", "p_", "hunter2".repeat(20)),
+    ]) {
+      const excerpt = excerptOf(`${padding} ${secret}`);
+      assert.ok(!excerpt.includes("hunter"), excerpt);
+    }
+  });
+
+  describe("removes a private key with no END when a limit hits its BEGIN", () => {
+    const begin = pem("RSA ").split("\n")[0];
+    const body = Array(5).fill(PEM_BODY);
+    const cases = {
+      "BEGIN is after the line cut": [
+        `${"x ".repeat(MAX_LINE_LENGTH)}${begin}`,
+        ...body,
+      ],
+      "the line cut splits BEGIN": [
+        `${"x".repeat(MAX_LINE_LENGTH - 15)} ${begin}`,
+        ...body,
+      ],
+      "the line cut splits BEGIN, with a color code inside it": [
+        `${"x".repeat(MAX_LINE_LENGTH - 15)} ${begin.replace("RSA", "\u001b[31mRSA")}`,
+        ...body,
+      ],
+      "the total limit drops BEGIN": [
+        begin,
+        ...Array(Math.ceil(MAX_REDACT_LENGTH / 1000) + 5).fill(
+          PEM_BODY.repeat(32),
+        ),
+        ...body,
+      ],
+      "the line count limit drops BEGIN": [
+        begin,
+        ...Array(2100).fill("QUJD"),
+        ...body,
+      ],
+    };
+    for (const [name, lines] of Object.entries(cases)) {
+      it(name, () => {
+        const log = [...lines, "##[error]failed"]
+          .map((line) => at(12, line))
+          .join("\n");
+        const excerpt = extractErrorExcerpt(log, STEP);
+        assert.ok(!excerpt.includes(PEM_BODY.slice(0, 8)), excerpt);
+        assert.ok(!excerpt.includes("QUJD"), excerpt);
+      });
+    }
+  });
+
+  it("keeps the end of a log over the total limit", () => {
+    const lines = Array.from({ length: 1500 }, (_, i) =>
+      at(12, `line ${i} ${"z ".repeat(1000)}`),
+    );
+    const log = [...lines, at(12, "##[error]failed")].join("\n");
+    assert.ok(log.length > MAX_REDACT_LENGTH);
+    assert.match(extractErrorExcerpt(log, STEP), /Error: failed$/);
+  });
+
+  it("handles a 10 MB line quickly", () => {
+    for (const text of ["eyJ", "https://", "x ", "-----BEGIN "]) {
+      const line = text.repeat(10_000_000 / text.length);
+      const started = performance.now();
+      assert.match(excerptOf(line), /Error: failed$/);
+      const elapsed = performance.now() - started;
+      assert.ok(elapsed < 2000, `took ${Math.round(elapsed)} ms`);
+    }
+  });
+});
+
+describe("findFailedJob and findFailedStep", () => {
+  it("finds the first failure", () => {
+    const failed = {
+      conclusion: "failure",
+      steps: [{ conclusion: "success" }, STEP],
+    };
+    assert.equal(
+      findFailedJob([{ conclusion: "success" }, { conclusion: null }, failed]),
+      failed,
+    );
+    assert.equal(findFailedStep(failed), STEP);
+  });
+
+  it("returns undefined when nothing failed", () => {
+    assert.equal(findFailedJob([{ conclusion: "skipped" }]), undefined);
+    assert.equal(findFailedStep(undefined), undefined);
+  });
+});
+
+describe("formatMessage", () => {
+  it("includes every field", () => {
+    assert.equal(
+      formatMessage({
+        excerpt: "boom",
+        integration: "mcp-server",
+        job: "publish",
+        runUrl: RUN_URL,
+        step: "Validate server.json",
+        version: "v1.2.0",
+        workflow: "publish-mcp-registry",
+      }),
+      [
+        "🚨 **GitHub Actions failure**",
+        "**Workflow / job:** `publish-mcp-registry / publish`",
+        "**Integration:** `mcp-server`",
+        "**Version / tag / ref:** `v1.2.0`",
+        "**Failed step:** `Validate server.json`",
+        "**Error excerpt:**",
+        "```",
+        "boom",
+        "```",
+        `**Run:** ${RUN_URL}`,
+      ].join("\n"),
+    );
+  });
+
+  it("uses n/a for missing values", () => {
+    const message = formatMessage({ runUrl: RUN_URL, workflow: "deploy" });
+    assert.match(message, /ref:\*\* n\/a\n\*\*Failed step:\*\* n\/a/);
+    assert.match(message, /```\nn\/a\n```/);
+  });
+
+  it("stops values from breaking out of the markdown", () => {
+    const message = formatMessage({
+      excerpt: "```\n[@all](#user_mention#1)",
+      runUrl: RUN_URL,
+      version: "v1`\n[x](y)",
+      workflow: "deploy",
+    });
+    assert.equal(message.split("```").length, 3);
+    assert.ok(message.includes("`v1 [x](y)`"));
+  });
+
+  it("redacts every field", () => {
+    const secret = "token=hunter2";
+    const message = formatMessage({
+      excerpt: secret,
+      integration: secret,
+      job: secret,
+      runUrl: RUN_URL,
+      step: secret,
+      version: secret,
+      workflow: secret,
+    });
+    assert.ok(!message.includes("hunter2"));
+  });
+});
+
+describe("buildMessage", () => {
+  it("reads the failed step and its log from the GitHub API", async () => {
+    const urls = [];
+    const message = await buildMessage(ENV, async (url) => {
+      urls.push(url);
+      return url.endsWith("/logs")
+        ? new Response(LOG)
+        : Response.json({
+            jobs: [
+              {
+                conclusion: "failure",
+                id: 7,
+                name: "Deploy staging",
+                steps: [STEP],
+              },
+            ],
+          });
+    });
+    const base =
+      "https://api.github.com/repos/carsxe/carsxe-mcp-server/actions";
+    assert.deepEqual(urls, [
+      `${base}/runs/42/attempts/2/jobs?per_page=100`,
+      `${base}/jobs/7/logs`,
+    ]);
+    assert.match(message, /`deploy \/ staging`/);
+    assert.match(message, /Failed step:\*\* `Deploy staging`/);
+    assert.match(message, /revision failed, token=\[REDACTED\]/);
+    assert.ok(message.endsWith(RUN_URL));
+  });
+
+  it("still builds an alert when the GitHub API fails", async () => {
+    const message = await buildMessage(
+      ENV,
+      async () => new Response("", { status: 503 }),
+    );
+    assert.match(message, /Failed step:\*\* n\/a/);
+    assert.ok(message.endsWith(RUN_URL));
+  });
+
+  it("keeps the step name when only the log is missing", async () => {
+    const message = await buildMessage(ENV, async (url) =>
+      url.endsWith("/logs")
+        ? new Response("", { status: 404 })
+        : Response.json({
+            jobs: [{ conclusion: "failure", id: 7, steps: [STEP] }],
+          }),
+    );
+    assert.match(message, /Failed step:\*\* `Deploy staging`/);
+  });
+});
+
+describe("command line", () => {
+  it("writes a multi-line message output", () => {
+    const directory = mkdtempSync(join(tmpdir(), "clickup-alert-"));
+    try {
+      const output = join(directory, "output");
+      const script = fileURLToPath(
+        new URL("./format-clickup-failure-alert.mjs", import.meta.url),
+      );
+      const result = spawnSync(process.execPath, [script], {
+        // Nothing listens on port 1, so this also covers a network failure.
+        env: {
+          ...ENV,
+          GITHUB_API_URL: "http://127.0.0.1:1",
+          GITHUB_OUTPUT: output,
+        },
+      });
+      assert.equal(result.status, 0, String(result.stderr));
+      assert.match(
+        readFileSync(output, "utf8"),
+        /^message<<(EOF_[\w-]+)\n[\s\S]*actions\/runs\/42\n\1\n$/,
+      );
+    } finally {
+      rmSync(directory, { force: true, recursive: true });
+    }
+  });
+});

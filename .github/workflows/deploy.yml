@@ -9,6 +9,7 @@
 # Optional:
 #   GCP_REGION
 #   CARSXE_AUTH_URL  — staging auth validate URL (script has a public default)
+#   CLICKUP_TOKEN    — posts failure alerts to ClickUp chat (skipped when empty)
 
 name: Deploy Cloud Run
 
@@ -80,3 +81,27 @@ jobs:
 
       - name: Deploy prod
         run: bash deploy/prod.sh
+
+  # A separate job, so the failed job's logs are complete and readable.
+  alert:
+    name: Alert ClickUp on failure
+    needs: [staging, prod]
+    if: always() && (needs.staging.result == 'failure' || needs.prod.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # failed job's steps and logs
+      contents: read # checkout of the local action
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Notify ClickUp
+        continue-on-error: true
+        uses: ./.github/actions/notify-clickup-failure
+        with:
+          clickup-token: ${{ secrets.CLICKUP_TOKEN }}
+          workflow: deploy
+          job: ${{ needs.staging.result == 'failure' && 'staging' || 'prod' }}

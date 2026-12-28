@@ -19,7 +19,7 @@
     "start:stdio": "tsx src/index.stdio.ts",
     "cf-typegen": "wrangler types",
     "type-check": "tsc --noEmit",
-    "test": "tsx --test \"src/**/*.test.ts\" \"src/*.test.ts\"",
+    "test": "tsx --test \"src/**/*.test.ts\" \"src/*.test.ts\" \".github/scripts/*.test.mjs\"",
     "preview:ui": "tsx src/ui/writePreviews.ts"
   },
   "dependencies": {

@@ -20,6 +20,9 @@ name: Sync public changes to mono
 # Requires the INTEGRATIONS_SYNC_TOKEN secret in this public repo (or as a
 # carsxe org secret shared with it), with Contents and Pull requests
 # read/write on carsxe/mono.
+#
+# Optional: CLICKUP_TOKEN, to post failure alerts to ClickUp chat. The alert job
+# uses .github/actions/notify-clickup-failure, which must exist in this repo.
 
 on:
   push:
@@ -177,4 +180,26 @@ jobs:
             echo "$url" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  # A separate job, so the failed job's logs are complete and readable.
+  alert:
+    name: Alert ClickUp on failure
+    needs: sync-back
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # failed job's steps and logs
+      contents: read # checkout of the local action
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
+      - name: Notify ClickUp
+        continue-on-error: true
+        uses: ./.github/actions/notify-clickup-failure
+        with:
+          clickup-token: ${{ secrets.CLICKUP_TOKEN }}
+          workflow: sync-to-mono
+          job: sync-back

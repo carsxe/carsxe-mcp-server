@@ -1,0 +1,70 @@
+name: Notify ClickUp of a workflow failure
+description: >-
+  Posts a redacted failure alert to ClickUp chat. Run it from a separate job that
+  `needs:` the failed job, so that job's logs are complete. The calling job needs
+  `actions: read`, and `contents: read` for the checkout.
+
+inputs:
+  clickup-token:
+    description: ClickUp API token. When empty, the alert is skipped with a warning.
+    required: false
+    default: ""
+  github-token:
+    description: "Token with `actions: read`, used to read the failed step and its log."
+    required: false
+    default: ${{ github.token }}
+  workflow:
+    description: Workflow name to show in the alert.
+    required: true
+  job:
+    description: Job name to show. Defaults to the failed job's name from the GitHub API.
+    required: false
+    default: ""
+  integration:
+    description: Integration name to show in the alert.
+    required: false
+    default: mcp-server
+  version:
+    description: Version, tag or ref to show in the alert.
+    required: false
+    default: ${{ github.ref_name }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check ClickUp token
+      id: check
+      shell: bash
+      env:
+        CLICKUP_TOKEN: ${{ inputs.clickup-token }}
+      run: |
+        if [ -z "${CLICKUP_TOKEN:-}" ]; then
+          echo "::warning::CLICKUP_TOKEN is not set. Skipping the ClickUp failure alert."
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Format failure alert
+      id: format
+      if: steps.check.outputs.enabled == 'true'
+      continue-on-error: true
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        ALERT_WORKFLOW: ${{ inputs.workflow }}
+        ALERT_JOB: ${{ inputs.job }}
+        ALERT_INTEGRATION: ${{ inputs.integration }}
+        ALERT_VERSION: ${{ inputs.version }}
+      run: node "$GITHUB_ACTION_PATH/../../scripts/format-clickup-failure-alert.mjs"
+
+    - name: Post alert to ClickUp
+      if: steps.check.outputs.enabled == 'true' && steps.format.outputs.message != ''
+      continue-on-error: true
+      uses: smplrspace/clickup-chat-action@86ba94ce9cafa9844776a66e74d30f64d9e4a11f # v1.0.6
+      env:
+        CLICKUP_TOKEN: ${{ inputs.clickup-token }}
+      with:
+        workspace-id: "9014113977"
+        channel-id: 6-901408911981-8 # #deployment
+        message: ${{ steps.format.outputs.message }}
