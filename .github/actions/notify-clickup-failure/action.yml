@@ -66,5 +66,5 @@ runs:
         CLICKUP_TOKEN: ${{ inputs.clickup-token }}
       with:
         workspace-id: "9014113977"
-        channel-id: 8cmgxnt-4974 # #integrations
+        channel-id: 6-901408911981-8 # #deployment
         message: ${{ steps.format.outputs.message }}
