@@ -241,6 +241,50 @@ function limitLines(text) {
   return lines.slice(start).join("\n");
 }
 
+// The first line after the "Run ..." title of a step. Only the runner writes the cyan script.
+// The others (an action) look the same as a step's own "::group::Run ...".
+const SCRIPT_START = "\u001b[36;1m";
+const HEADER_STARTS = [SCRIPT_START, "with:", "env:", "shell:", "##[endgroup]"];
+
+// Returns what the failed step printed, or undefined when that is not certain.
+// Steps inside a composite action have a header too, so only the inner step that failed is
+// returned. The log does not name its steps, so with several failures nothing tells which one
+// is the failed step.
+function findFailedSection(entries) {
+  const sections = [];
+  let inHeader = false;
+  for (const [index, entry] of entries.entries()) {
+    const following = entries[index + 1]?.text ?? "";
+    if (inHeader) {
+      inHeader = !entry.text.startsWith("##[endgroup]");
+    } else if (
+      entry.text.startsWith("##[group]Run ") &&
+      HEADER_STARTS.some((start) => following.startsWith(start))
+    ) {
+      inHeader = true;
+      sections.push({
+        isScript: following.startsWith(SCRIPT_START),
+        output: [],
+      });
+    } else {
+      sections.at(-1)?.output.push(entry);
+    }
+  }
+  const isError = ({ text }) => text.startsWith("##[error]");
+  const failed = sections.filter(({ output }) => output.some(isError));
+  if (inHeader || failed.length !== 1 || !failed[0].isScript) return undefined;
+
+  const { output } = failed[0];
+  const end = output.findIndex(
+    (entry) =>
+      isError(entry) &&
+      GENERIC_ERROR.test(entry.text.slice("##[error]".length)),
+  );
+  // An error after the exit code comes from a cleanup step, which has no header.
+  if (end === -1 || end !== output.findLastIndex(isError)) return undefined;
+  return output.slice(0, end + 1);
+}
+
 // Picks the failed step's output up to its last error, redacts it, then shortens it.
 export function extractErrorExcerpt(log, step) {
   let entries = parseLog(log);
@@ -252,6 +296,8 @@ export function extractErrorExcerpt(log, step) {
   if (inStep.length > 0) {
     entries = inStep;
   }
+  const section = step && findFailedSection(entries);
+  entries = section ?? entries;
 
   const lastError = entries.findLastIndex(({ text }) =>
     text.startsWith("##[error]"),
@@ -263,9 +309,12 @@ export function extractErrorExcerpt(log, step) {
   const output = stripInvisibleCharacters(
     entries.map((entry) => entry.text).join("\n"),
   );
-  const text = redact(limitLines(redactPem(output)))
+  let text = redact(limitLines(redactPem(output)));
+  if (!section) {
     // The script and env that GitHub echoes before each step are noise here.
-    .replace(/^##\[group\]Run [\s\S]*?^##\[endgroup\]$/gm, "")
+    text = text.replace(/^##\[group\]Run [\s\S]*?^##\[endgroup\]$/gm, "");
+  }
+  text = text
     .replace(/^##\[(?:group|endgroup|debug|command)\]/gm, "")
     .replace(/^##\[error\](?:Error: )?/gm, "Error: ")
     .replace(/\n\s*\n/g, "\n")

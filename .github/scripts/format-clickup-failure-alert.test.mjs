@@ -393,6 +393,218 @@ describe("extractErrorExcerpt", () => {
   });
 });
 
+const EXIT_1 = "##[error]Process completed with exit code 1.";
+const EXIT_TEXT = "Error: Process completed with exit code 1.";
+// What the runner prints before the first step.
+const SETUP = [
+  "##[group]Runner Image",
+  "Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26",
+  "##[endgroup]",
+  "##[group]GITHUB_TOKEN Permissions",
+  "Contents: read",
+  "##[endgroup]",
+  "Secret source: Actions",
+  "Prepare workflow directory",
+  "Complete job name: Deploy staging",
+];
+
+// The log lines of one `run` step, as the runner writes them.
+const runStep = (script, ...output) => [
+  `##[group]Run ${script}`,
+  `\u001b[36;1m${script}\u001b[0m`,
+  "shell: /usr/bin/bash -e {0}",
+  "env:",
+  "  MODE: visible-env",
+  "##[endgroup]",
+  ...output,
+];
+
+// Every line has the same second, so the step's times cannot separate them.
+describe("extractErrorExcerpt: step boundaries", () => {
+  const excerptOf = (lines) =>
+    extractErrorExcerpt(lines.map((line) => at(12, line)).join("\n"), STEP);
+  // The old behaviour keeps the whole time window, so the line before the steps shows up.
+  const fallbackOf = (lines) => {
+    const excerpt = excerptOf(["setup line", ...lines]);
+    assert.ok(excerpt.startsWith("setup line\n"), excerpt);
+    return excerpt;
+  };
+  const TARGET = runStep("./deploy", "real problem", EXIT_1);
+  const EXPECTED = `real problem\n${EXIT_TEXT}`;
+
+  it("leaves out the runner setup when the first step fails fast", () => {
+    const lines = [...SETUP, ...TARGET, "Cleaning up orphan processes"];
+    assert.equal(excerptOf(lines), EXPECTED);
+  });
+
+  it("leaves out neighbouring steps", () => {
+    const lines = [
+      ...SETUP,
+      ...runStep("./before", "output before"),
+      ...TARGET,
+      ...runStep("./after", "output after"),
+      "Post job cleanup.",
+    ];
+    assert.equal(excerptOf(lines), EXPECTED);
+  });
+
+  const IGNORED = runStep("./allowed-to-fail", "ignored problem", EXIT_1);
+  const LATER = runStep("./always", "later problem", EXIT_1);
+
+  it("falls back when several scripts failed", () => {
+    assert.match(fallbackOf([...IGNORED, ...TARGET]), /real problem/);
+    assert.match(fallbackOf([...TARGET, ...LATER]), /real problem/);
+  });
+
+  it("does not hide a failure without an exit code", () => {
+    const action = [
+      "##[group]Run actions/example@v1",
+      "with:",
+      "  a: b",
+      "##[endgroup]",
+      "##[error]action problem",
+    ];
+    const timeout = runStep("./slow", "##[error]The action has timed out.");
+    for (const [target, problem] of [
+      [action, /action problem/],
+      [timeout, /timed out/],
+    ]) {
+      assert.match(fallbackOf([...target, ...LATER]), problem);
+      assert.match(fallbackOf([...IGNORED, ...target]), problem);
+    }
+  });
+
+  it("falls back when a cleanup step failed", () => {
+    // It has no header, so its error lands behind the output of another step.
+    const cleanup = ["Post job cleanup.", "##[error]cleanup problem"];
+    for (const lines of [IGNORED, runStep("./passed", "fine")]) {
+      assert.match(fallbackOf([...lines, ...cleanup]), /cleanup problem/);
+    }
+  });
+
+  it("does not select a later failure inside a composite action", () => {
+    const lines = [
+      "##[group]Run ./.github/actions/deploy",
+      "##[endgroup]",
+      ...TARGET,
+      ...LATER,
+    ];
+    assert.match(fallbackOf(lines), /real problem/);
+  });
+
+  it("does not split the output at the step's own Run group", () => {
+    for (const body of [[], ["env:"], ["with:"]]) {
+      const group = ["##[group]Run tests", ...body, "##[endgroup]"];
+      const lines = runStep("./deploy", "real problem", ...group, EXIT_1);
+      assert.match(fallbackOf(lines), /real problem/);
+    }
+  });
+
+  it("keeps only the failed step inside a composite action", () => {
+    const lines = [
+      ...runStep("./before", "output before"),
+      "Prepare all required actions",
+      "##[group]Run ./.github/actions/deploy",
+      "with:",
+      "  mode: visible-input",
+      "##[endgroup]",
+      "##[start-action display=Build;id=__self.build]",
+      ...runStep("./build", "inner step that passed"),
+      "##[end-action id=__self.build;outcome=success;conclusion=success;duration_ms=9]",
+      "##[start-action display=Push;id=__self.push]",
+      ...TARGET,
+      "##[end-action id=__self.push;outcome=failure;conclusion=failure;duration_ms=9]",
+    ];
+    assert.equal(excerptOf(lines), EXPECTED);
+  });
+
+  it("handles an action that fails without an exit code", () => {
+    const lines = [
+      ...runStep("./before", "output before"),
+      "##[group]Run actions/example@v1",
+      "##[endgroup]",
+      "working",
+      "##[error]action problem",
+      "Post job cleanup.",
+    ];
+    assert.equal(
+      fallbackOf(lines),
+      "setup line\noutput before\nworking\nError: action problem",
+    );
+  });
+
+  it("removes color codes", () => {
+    const lines = runStep(
+      "./deploy",
+      "\u001b[31mreal\u001b[0m problem",
+      EXIT_1,
+    );
+    assert.equal(excerptOf([...SETUP, ...lines]), EXPECTED);
+  });
+
+  it("is not confused by markers in the script or the output", () => {
+    const lines = runStep(
+      "./deploy",
+      "first line",
+      "##[group]Run tests",
+      "test output",
+      "##[endgroup]",
+      "real problem",
+      EXIT_1,
+    );
+    lines.splice(
+      2,
+      0,
+      "\u001b[36;1m##[endgroup]\u001b[0m",
+      "\u001b[36;1mscript line\u001b[0m",
+    );
+    assert.equal(
+      excerptOf([...SETUP, ...lines]),
+      `first line\nRun tests\ntest output\n${EXPECTED}`,
+    );
+  });
+
+  it("redacts secrets before it cuts", () => {
+    for (let padding = 400; padding < 520; padding += 1) {
+      const output = `token=hunter2hunter2 ${"y".repeat(padding)}`;
+      const excerpt = excerptOf([
+        ...SETUP,
+        ...runStep("./deploy", output, EXIT_1),
+      ]);
+      assert.ok(excerpt.length <= MAX_EXCERPT_LENGTH);
+      assert.ok(!excerpt.includes("ter2"), excerpt);
+    }
+    const key = runStep("./deploy", ...pem("RSA ").split("\n"), EXIT_1);
+    assert.equal(excerptOf([...SETUP, ...key]), `[REDACTED]\n${EXIT_TEXT}`);
+  });
+
+  describe("falls back to the time window without boundaries", () => {
+    const cases = {
+      "a header without an end": [
+        "real problem",
+        EXIT_1,
+        "##[group]Run ./after",
+        "\u001b[36;1m./after\u001b[0m",
+      ],
+      "a title the runner did not write": [
+        "##[group]Run tests",
+        "x",
+        "##[endgroup]",
+        "real problem",
+        EXIT_1,
+      ],
+      "no error line": [...runStep("./deploy"), "real problem"],
+      "no header": ["real problem", EXIT_1],
+    };
+    for (const [name, lines] of Object.entries(cases)) {
+      it(name, () => {
+        const excerpt = excerptOf(["setup line", ...lines]);
+        assert.ok(excerpt.startsWith("setup line\nreal problem"), excerpt);
+      });
+    }
+  });
+});
+
 describe("extractErrorExcerpt: size limits", () => {
   const excerptOf = (text) =>
     extractErrorExcerpt(`${at(12, text)}\n${at(12, "##[error]failed")}`, STEP);
@@ -694,6 +906,24 @@ describe("buildMessage", () => {
       });
       assert.deepEqual(urls, [JOBS_URL, ANNOTATIONS_URL, LOG_URL]);
       assert.match(message, /revision failed, token=\[REDACTED\]/);
+    }
+  });
+
+  it("still builds an alert when no failed step is listed", async (t) => {
+    const log = ["setup line", ...runStep("./deploy", "real problem", EXIT_1)]
+      .map((line) => at(20, line))
+      .join("\n");
+    for (const steps of [
+      undefined,
+      [],
+      [{ ...STEP, conclusion: "cancelled" }],
+    ]) {
+      const { message } = await run(t, {
+        [JOBS_URL]: () => Response.json({ jobs: [{ ...JOBS.jobs[0], steps }] }),
+        [LOG_URL]: () => new Response(log),
+      });
+      assert.match(message, /Failed step:\*\* n\/a/);
+      assert.match(message, /setup line\nreal problem\nError: Process/);
     }
   });
 
