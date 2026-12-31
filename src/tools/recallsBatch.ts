@@ -4,6 +4,7 @@ import {
   carsxeApiRequest,
   carsxeApiRequestText,
 } from "../utils/carsxeApi.js";
+import { missingKey } from "../utils/missingKey.js";
 import type {
   CarsXERecallsBatchResultsResponse,
   CarsXERecallsBatchStatusResponse,
@@ -31,17 +32,6 @@ const vinsSchema = z
   .describe(
     "17-character VINs as an array or a comma- or whitespace-separated string. Combined with csv and csvUrl, at most 10,000 unique VINs.",
   );
-
-function missingKey() {
-  return {
-    content: [
-      {
-        type: "text" as const,
-        text: "❌ API key not provided. Please ensure X-API-Key header is set.",
-      },
-    ],
-  };
-}
 
 export function registerRecallsBatchTools(
   server: McpServer,

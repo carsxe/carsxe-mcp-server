@@ -109,7 +109,8 @@ export async function carsxeApiRequest<T>(
   }
 }
 
-export async function carsxeApiPost<T>(
+async function carsxeApiSendJson<T>(
+  method: "POST" | "DELETE",
   endpoint: string,
   body: Record<string, unknown>,
   apiKey: string,
@@ -117,15 +118,31 @@ export async function carsxeApiPost<T>(
   const url = buildCarsxeUrl(endpoint, apiKey);
   try {
     const response = await fetch(url, {
-      method: "POST",
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     return (await response.json()) as T;
   } catch (error) {
-    console.error(`Error making CarsXE POST to ${endpoint}:`, error);
+    console.error(`Error making CarsXE ${method} to ${endpoint}:`, error);
     return null;
   }
+}
+
+export async function carsxeApiPost<T>(
+  endpoint: string,
+  body: Record<string, unknown>,
+  apiKey: string,
+): Promise<T | null> {
+  return carsxeApiSendJson<T>("POST", endpoint, body, apiKey);
+}
+
+export async function carsxeApiDelete<T>(
+  endpoint: string,
+  body: Record<string, unknown>,
+  apiKey: string,
+): Promise<T | null> {
+  return carsxeApiSendJson<T>("DELETE", endpoint, body, apiKey);
 }
 
 export async function carsxeApiRequestText(

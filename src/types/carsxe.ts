@@ -450,3 +450,276 @@ export interface CarsXEYmmOptionsResponse {
   trims?: string[];
   modelCount?: number;
 }
+
+export interface CarsXETcoVehicle {
+  year?: number;
+  make?: string;
+  model?: string;
+  trim?: string | null;
+  fuel_type?: string;
+  segment?: string;
+}
+
+export interface CarsXETcoCostComponent {
+  total: number;
+  annual_avg: number;
+  pct_of_total: number;
+  assumptions?: { source?: string; [key: string]: unknown };
+}
+
+export interface CarsXETcoBreakdown {
+  depreciation?: CarsXETcoCostComponent;
+  fuel?: CarsXETcoCostComponent;
+  insurance?: CarsXETcoCostComponent;
+  maintenance?: CarsXETcoCostComponent;
+  registration_fees?: CarsXETcoCostComponent;
+}
+
+export interface CarsXETcoResponse {
+  success: boolean;
+  vehicle?: CarsXETcoVehicle;
+  tco_summary?: {
+    years: number;
+    total_cost: number;
+    total_5yr_cost?: number;
+    monthly_average: number;
+    cost_per_mile: number | null;
+    cost_per_km: number | null;
+    cost_percentile_vs_segment: number | null;
+    interpretation: string | null;
+    peer_count: number;
+    comparison_basis: string;
+  };
+  cost_breakdown?: CarsXETcoBreakdown;
+  ev_comparison?: {
+    vehicle: CarsXETcoVehicle;
+    total_cost: number;
+    delta_vs_input: number;
+    cost_breakdown?: CarsXETcoBreakdown;
+  } | null;
+  message?: string;
+}
+
+export interface CarsXECollateralForecastPoint {
+  months: number;
+  projected_value: number;
+  depreciation_pct: number;
+}
+
+export interface CarsXECollateralScoreResult {
+  vin?: string;
+  vehicle?: {
+    year?: number | null;
+    make?: string | null;
+    model?: string | null;
+    trim?: string | null;
+  };
+  current_values?: {
+    retail?: number | null;
+    wholesale?: number | null;
+    trade_in?: number | null;
+    msrp?: number | null;
+    confidence?: string;
+    publish_date?: string | null;
+  };
+  depreciation_forecast?: {
+    "12_month"?: CarsXECollateralForecastPoint | null;
+    "24_month"?: CarsXECollateralForecastPoint | null;
+    "36_month"?: CarsXECollateralForecastPoint | null;
+    "48_month"?: CarsXECollateralForecastPoint | null;
+    at_loan_maturity?: CarsXECollateralForecastPoint | null;
+    curve_source?: string | null;
+  };
+  depreciation_velocity?: {
+    percentile_vs_segment?: number | null;
+    segment_name?: string | null;
+    annual_depreciation_pct?: number | null;
+    interpretation?: string | null;
+  };
+  risk_flags?: {
+    salvage_title?: boolean | null;
+    flood_damage?: boolean | null;
+    lemon_law_buyback?: boolean | null;
+    odometer_anomaly?: boolean | null;
+    other_title_brands?: string[] | null;
+    total_loss_reported?: boolean | null;
+    open_recalls_high_severity?: number | null;
+    accident_count?: number | null;
+    total_flags?: number;
+  };
+  lending_recommendation?: {
+    risk_tier?: string;
+    suggested_max_ltv?: number;
+    manual_review_recommended?: boolean;
+    reasons?: string[];
+    rationale?: string;
+    confidence?: string;
+  };
+  data_gaps?: string[];
+}
+
+export interface CarsXECollateralScoreResponse extends CarsXECollateralScoreResult {
+  success: boolean;
+  timestamp?: CarsXETimestamp;
+  message?: string;
+  retryable?: boolean;
+}
+
+export interface CarsXECollateralBatchSubmitResponse {
+  success: boolean;
+  batch_id?: string;
+  status?: string;
+  total?: number;
+  message?: string;
+}
+
+export interface CarsXECollateralBatchItem {
+  index: number;
+  success: boolean;
+  result?: CarsXECollateralScoreResult;
+  vin?: string;
+  status?: number;
+  message?: string;
+  retryable?: boolean;
+}
+
+export interface CarsXECollateralBatchStatusResponse {
+  success: boolean;
+  batch_id?: string;
+  status?: string;
+  total?: number;
+  processed?: number;
+  succeeded?: number;
+  failed?: number;
+  created_at?: CarsXETimestamp;
+  completed_at?: CarsXETimestamp | null;
+  results?: CarsXECollateralBatchItem[];
+  message?: string;
+}
+
+export interface CarsXEDimensionsResponse {
+  success: boolean;
+  vehicle?: Record<string, string | number | null>;
+  dimensions?: Record<string, number | null>;
+  classification?: Record<string, string | number | boolean | null>;
+  fuel_and_energy?: {
+    ev_specs?: Record<string, string | number | null> | null;
+    [key: string]: unknown;
+  };
+  towing_and_hauling?: Record<string, number | boolean | null>;
+  message?: string;
+  trim_options?: string[];
+}
+
+export interface CarsXERecallCampaign {
+  campaign_code?: string;
+  recall_class?: string;
+  description?: string;
+  nhtsa_campaign_number?: string;
+  component?: string;
+  models?: string;
+  model_years?: string;
+  confidence?: string;
+  matched?: boolean;
+  dictionary_version?: number;
+}
+
+export interface CarsXERecallCampaignResponse {
+  success: boolean;
+  input?: { make?: string; code?: string };
+  data?: CarsXERecallCampaign;
+  timestamp?: CarsXETimestamp;
+  message?: string;
+}
+
+export interface CarsXERecallCampaignBulkEntry {
+  index: number;
+  input: { make: string; code: string };
+  data: CarsXERecallCampaign;
+}
+
+export interface CarsXERecallCampaignsBulkResponse {
+  success: boolean;
+  matched?: CarsXERecallCampaignBulkEntry[];
+  unmatched?: CarsXERecallCampaignBulkEntry[];
+  timestamp?: CarsXETimestamp;
+  message?: string;
+}
+
+/** Watchlist success bodies have no `success` field. Errors have `success: false`. */
+export interface CarsXEWatchlistError {
+  success?: boolean;
+  message?: string;
+}
+
+export interface CarsXEWatchlistVehicle {
+  year?: number;
+  make?: string;
+  model?: string;
+  trim?: string | null;
+}
+
+export interface CarsXEWatchlistRegistration {
+  vin: string;
+  vehicle?: CarsXEWatchlistVehicle;
+  events?: string[];
+  value_alert?: {
+    interval_days?: number;
+    threshold_percent?: number;
+    comparison_days?: number;
+  };
+  webhook_url?: string;
+  webhook_secret?: string;
+  metadata?: Record<string, unknown>;
+  created_at?: CarsXETimestamp;
+  webhook_health?: string;
+}
+
+export interface CarsXEWatchlistListResponse extends CarsXEWatchlistError {
+  registrations?: CarsXEWatchlistRegistration[];
+  next_cursor?: string | null;
+}
+
+export interface CarsXEWatchlistUnregisterResponse extends CarsXEWatchlistError {
+  removed?: number;
+}
+
+export interface CarsXEWatchlistDashboardResponse extends CarsXEWatchlistError {
+  total_vins_monitored?: number;
+  open_recalls?: {
+    total_affected_vins: number;
+    high_severity: number;
+    medium_severity: number;
+    low_severity: number;
+    remedy_available: number;
+    remedy_pending: number;
+  };
+  value_alerts_30d?: number;
+  webhook_health?: string;
+}
+
+export interface CarsXEWatchlistTestResponse extends CarsXEWatchlistError {
+  event_id?: string;
+  delivery_status?: string;
+}
+
+export interface CarsXEWatchlistEventLog {
+  payload: {
+    event_id?: string;
+    event_type?: string;
+    timestamp?: CarsXETimestamp;
+    vin?: string;
+    vehicle?: CarsXEWatchlistVehicle;
+    data?: Record<string, unknown>;
+  };
+  delivery_status?: string;
+  attempts?: number;
+  last_attempt_at?: CarsXETimestamp | null;
+  next_attempt_at?: CarsXETimestamp | null;
+  http_status?: number | null;
+}
+
+export interface CarsXEWatchlistEventsResponse extends CarsXEWatchlistError {
+  events?: CarsXEWatchlistEventLog[];
+  next_cursor?: string | null;
+}

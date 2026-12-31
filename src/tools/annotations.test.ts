@@ -12,7 +12,10 @@ const OPEN_WORLD_FALSE = new Set([
   "render_recalls",
 ]);
 
-const READ_ONLY_FALSE = new Set(["submit_recalls_batch"]);
+const READ_ONLY_FALSE = new Set([
+  "submit_recalls_batch",
+  "submit_collateral_score_batch",
+]);
 
 const EXPECTED_TOOLS = [
   "get_vehicle_specs",
@@ -33,6 +36,14 @@ const EXPECTED_TOOLS = [
   "get_recalls_batch_results",
   "download_recalls_batch",
   "get_ymm_options",
+  "get_vehicle_tco",
+  "get_collateral_score",
+  "submit_collateral_score_batch",
+  "get_collateral_score_batch",
+  "get_vehicle_dimensions",
+  "classify_vehicle_from_image",
+  "get_recall_campaign",
+  "get_recall_campaigns_bulk",
   "render_vehicle_card",
   "render_market_value",
   "render_recalls",
@@ -52,11 +63,11 @@ function assertExplicitBoolean(
 }
 
 describe("OpenAI tool annotation matrix", () => {
-  it("registers 21 tools with explicit true/false hints matching the remediation matrix", () => {
+  it("registers 29 tools with explicit true/false hints matching the remediation matrix", () => {
     const tools = getRegisteredTools(createServer());
     const names = Object.keys(tools).sort();
     assert.deepEqual(names, [...EXPECTED_TOOLS].sort());
-    assert.equal(names.length, 21);
+    assert.equal(names.length, 29);
 
     for (const name of EXPECTED_TOOLS) {
       const annotations = tools[name]?.annotations;

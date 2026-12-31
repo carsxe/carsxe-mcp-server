@@ -28,6 +28,10 @@ The server exposes these CarsXE products as MCP tools. See the [tools table](#to
 | [Vehicle History](https://carsxe.com/vehicle-history) | Get a comprehensive vehicle history report by VIN. | `get_vehicle_history` |
 | [Vehicle Images](https://carsxe.com/vehicle-images) | Get vehicle images by make, model, and optional filters. | `get_vehicle_images` |
 | [Recalls](https://carsxe.com/vehicle-recalls) | Look up safety recalls by VIN, by year/make/model, or in bulk batches of up to 10,000 VINs. | `get_vehicle_recalls`, `get_recalls_by_ymm`, `submit_recalls_batch`, `get_recalls_batch_status`, `get_recalls_batch_results`, `download_recalls_batch` |
+| Recall Campaigns | Look up a manufacturer campaign code, or up to 100 codes of one make. | `get_recall_campaign`, `get_recall_campaigns_bulk` |
+| [Total Cost of Ownership](https://carsxe.com/vehicle-tco) | Project depreciation, energy, insurance, maintenance, and registration costs. Available on request. | `get_vehicle_tco` |
+| Collateral Score | Score a vehicle as loan collateral, or up to 500 vehicles in a batch. Available on request. | `get_collateral_score`, `submit_collateral_score_batch`, `get_collateral_score_batch` |
+| Vehicle Dimensions | Get measurements, parking category, and weight class by VIN, US plate, year/make/model/trim, or a plate photo. | `get_vehicle_dimensions`, `classify_vehicle_from_image` |
 | [Lien & Theft](https://carsxe.com/lien-theft-check) | Check lien and theft records for a vehicle by VIN. | `check_lien_and_theft` |
 | [Year/Make/Model](https://carsxe.com/year-make-model) | Look up catalog specs without a VIN, and list cascading year, make, model, trim, or variant options. | `get_year_make_model`, `get_ymm_options` |
 | [OBD Code Decoder](https://carsxe.com/obd-codes-decoder) | Decode an OBD-II diagnostic trouble code into a diagnosis. | `decode_obd_code` |
@@ -195,9 +199,32 @@ These are the tools the server registers for MCP clients. Each one returns Markd
 | `get_recalls_batch_results` | Fetch completed bulk recall results as JSON (use after status is completed or partial) |
 | `download_recalls_batch` | Download completed bulk recall results as CSV (use after status is completed or partial) |
 | `get_ymm_options` | List cascading year, make, model, trim, or variant options for dropdowns. Omit filters to list years; add year for makes, make for models, then model for variants. |
+| `get_vehicle_tco` | Project the total cost of ownership by VIN, ZIP, and yearly mileage (25 credits) |
+| `get_collateral_score` | Score a vehicle as loan collateral: risk tier, suggested maximum LTV, values, forecast, and title flags |
+| `submit_collateral_score_batch` | Submit an async collateral score batch for up to 500 vehicles |
+| `get_collateral_score_batch` | Check a collateral score batch and read its results once completed |
+| `get_vehicle_dimensions` | Get vehicle dimensions and size class by VIN (2 credits), US plate (7 credits), or year, make, model, and trim |
+| `classify_vehicle_from_image` | Get vehicle dimensions and size class from a photo of one US plate (9 credits) |
+| `get_recall_campaign` | Look up a manufacturer recall campaign code (5 credits) |
+| `get_recall_campaigns_bulk` | Look up 1 to 100 campaign codes of one make (5 credits per matched code) |
 | `render_vehicle_card` | Render a visual vehicle identity card (VIN + key specs). Always call `get_vehicle_specs` first, then pass that tool's structured result. |
 | `render_market_value` | Render a visual market-value card with retail and trade-in bands. Always call `get_market_value` first, then pass that tool's structured result. |
 | `render_recalls` | Render a visual open-recalls card. Always call `get_vehicle_recalls` first, then pass that tool's structured result. |
+
+The credit costs above are the defaults. Managed or enterprise pricing can differ.
+
+### VIN Watchlist tools (off by default)
+
+VIN Watchlist is not available in production yet, so the hosted server does not list these tools. The server registers them only when it runs with the environment variable `CARSXE_ENABLE_WATCHLIST=1`.
+
+| Tool | Description |
+| --- | --- |
+| `list_watchlist_vins` | List the VINs the account monitors |
+| `register_watchlist_vins` | Monitor 1 to 25 VINs and get webhooks for recall and value changes. The result contains the webhook signing secrets. |
+| `unregister_watchlist_vins` | Stop monitoring 1 to 25 VINs (marked as destructive) |
+| `get_watchlist_dashboard` | Summarize the monitored VINs, recall exposure, and webhook health |
+| `send_watchlist_test_event` | Send a test webhook event for a registered VIN |
+| `list_watchlist_events` | List recent events and their webhook delivery status |
 
 ### Example conversations
 

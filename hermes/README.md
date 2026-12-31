@@ -41,6 +41,10 @@ This is a portable Agent Plugins v1 package (`plugin.json` + `mcp.json`). It hol
 | `get_vehicle_recalls` | Safety recalls by VIN |
 | `get_recalls_by_ymm` | Safety recalls by year, make, and model |
 | `submit_recalls_batch`, `get_recalls_batch_status`, `get_recalls_batch_results`, `download_recalls_batch` | Bulk recall checks for up to 10,000 VINs |
+| `get_recall_campaign`, `get_recall_campaigns_bulk` | Manufacturer recall campaigns by campaign code |
+| `get_vehicle_tco` | Total cost of ownership by VIN, ZIP, and yearly mileage |
+| `get_collateral_score`, `submit_collateral_score_batch`, `get_collateral_score_batch` | Collateral risk score for one vehicle or up to 500 |
+| `get_vehicle_dimensions`, `classify_vehicle_from_image` | Dimensions and size class by VIN, plate, year/make/model/trim, or plate photo |
 | `get_vehicle_images` | Vehicle images by make, model, and filters |
 | `decode_obd_code` | Decode an OBD-II trouble code (for example P0115) |
 | `extract_vin_from_image` | Read a VIN from an image URL (OCR) |
@@ -56,7 +60,7 @@ The server also offers `render_vehicle_card`, `render_market_value`, and `render
 - **Network calls.** Every tool call, with its arguments (VINs, plates, image URLs), goes to `mcp.carsxe.com`, which calls the CarsXE API at `api.carsxe.com`.
 - **Your API key.** Hermes sends `CARSXE_API_KEY` to `mcp.carsxe.com` in the `X-API-Key` header. The plugin does not store it anywhere else.
 - **Usage and billing.** Calls count against your CarsXE plan. Requests are tagged `source=hermes` so CarsXE can see which client they came from.
-- **Write-like tool.** All tools are read-only lookups except `submit_recalls_batch`, which starts a bulk recall job on your account.
+- **Write-like tools.** All tools are read-only lookups except `submit_recalls_batch` and `submit_collateral_score_batch`, which start a bulk job on your account.
 - No shell commands, no local files, no background processes.
 
 ## Support
