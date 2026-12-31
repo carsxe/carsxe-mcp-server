@@ -58,6 +58,17 @@ export const URL_SOURCES = [
   "azn8",
   "curlship",
   "apilist",
+  "mcpm",
+  "mcpcatalog",
+  "apitracker",
+  "voltagent",
+  "buttercannfly_awesome_mcp",
+  "agentshare",
+  "ai_agent_pages",
+  "antigravity_plugins",
+  "agentscout",
+  "awesome_ai_agent_tools",
+  "nhtanvir_mcp",
 ] as const;
 export type UrlSource = (typeof URL_SOURCES)[number];
 export type CarsxeSource =

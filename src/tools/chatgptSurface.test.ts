@@ -160,7 +160,7 @@ describe("ChatGPT OAuth surface", () => {
 
   it("reads an allowlisted ?source= from the MCP URL, else null", () => {
     for (const source of URL_SOURCES) assert.equal(parseUrlSource(source), source);
-    for (const source of ["mcpservers", "mcp_marketplace", "toolsdk", "toolindex", "mcptc", "mcphq", "tensorblock", "lobehub", "mcpso", "mcpmarket", "grok_build", "modelscope", "antigravity", "mcpcollection", "awesomemcpzh", "hermes", "mcpcmd", "mcpvault", "botfriendly", "mcpmails", "everworks", "agentsindex", "justmcp", "ai_agents_info", "heyclaude", "claude_code_toolkit", "agent_search_engine", "awesome_mcp_list", "collective_ai_tools", "aianytime", "awesome_mcp_dhanush", "azn8", "curlship", "apilist"]) {
+    for (const source of ["mcpservers", "mcp_marketplace", "toolsdk", "toolindex", "mcptc", "mcphq", "tensorblock", "lobehub", "mcpso", "mcpmarket", "grok_build", "modelscope", "antigravity", "mcpcollection", "awesomemcpzh", "hermes", "mcpcmd", "mcpvault", "botfriendly", "mcpmails", "everworks", "agentsindex", "justmcp", "ai_agents_info", "heyclaude", "claude_code_toolkit", "agent_search_engine", "awesome_mcp_list", "collective_ai_tools", "aianytime", "awesome_mcp_dhanush", "azn8", "curlship", "apilist", "mcpm", "mcpcatalog", "apitracker", "voltagent", "buttercannfly_awesome_mcp", "agentshare", "ai_agent_pages", "antigravity_plugins", "agentscout", "awesome_ai_agent_tools", "nhtanvir_mcp"]) {
       assert.equal(parseUrlSource(source), source);
     }
     assert.equal(parseUrlSource(" KILO "), "kilo");
@@ -187,6 +187,17 @@ describe("ChatGPT OAuth surface", () => {
     assert.equal(parseUrlSource(" AZN8 "), "azn8");
     assert.equal(parseUrlSource(" CurlShip "), "curlship");
     assert.equal(parseUrlSource(" APIList "), "apilist");
+    assert.equal(parseUrlSource(" MCPM "), "mcpm");
+    assert.equal(parseUrlSource(" MCPCatalog "), "mcpcatalog");
+    assert.equal(parseUrlSource(" APITracker "), "apitracker");
+    assert.equal(parseUrlSource(" VoltAgent "), "voltagent");
+    assert.equal(parseUrlSource(" Buttercannfly_Awesome_MCP "), "buttercannfly_awesome_mcp");
+    assert.equal(parseUrlSource(" AgentShare "), "agentshare");
+    assert.equal(parseUrlSource(" AI_Agent_Pages "), "ai_agent_pages");
+    assert.equal(parseUrlSource(" Antigravity_Plugins "), "antigravity_plugins");
+    assert.equal(parseUrlSource(" AgentScout "), "agentscout");
+    assert.equal(parseUrlSource(" Awesome_AI_Agent_Tools "), "awesome_ai_agent_tools");
+    assert.equal(parseUrlSource(" NHTanvir_MCP "), "nhtanvir_mcp");
     const rejected = ["foo", "kilo&x=1", "kilo x", "mcp", "chatgpt_plugin", "k".repeat(41), "kilo".repeat(20), "", "  ", null, undefined];
     for (const raw of rejected) assert.equal(parseUrlSource(raw), null, String(raw));
   });
