@@ -13,20 +13,30 @@ export function registerDecodeVehiclePlateTool(
     {
       title: "Decode License Plate",
       description:
-        "Resolve a license plate to its vehicle: returns the VIN plus year, make, model, trim, style, body, color, engine, fuel, drive type, transmission, and assembly. Use when you have a plate and its state but no VIN, then pass the returned VIN to get_vehicle_specs, get_vehicle_history or get_vehicle_recalls. If the plate is only visible in a photo, run read_license_plate_from_image first. A failed lookup returns a ❌ text message asking you to check the plate and state. Requires a CarsXE API key or OAuth sign-in.",
+        "Resolve a license plate to its vehicle: returns the VIN plus year, make, model, trim, style, body, color, engine, fuel, drive type, transmission, and assembly. Use when you have a plate but no VIN, then pass the returned VIN to get_vehicle_specs, get_vehicle_history or get_vehicle_recalls. If the plate is only visible in a photo, run read_license_plate_from_image first. A failed lookup returns a ❌ text message asking you to check the plate and state. Requires a CarsXE API key or OAuth sign-in.",
       inputSchema: {
         plate: z.string().min(1).describe("License plate number exactly as shown on the plate."),
         state: z
           .string()
           .min(2)
-          .max(2)
-          .describe("Two-letter state abbreviation of the plate's issuing state (for example CA)."),
+          .max(3)
+          .optional()
+          .describe(
+            "State or province code of the plate (for example CA, ON or NSW). Always pass it for US plates when known. Required for Australia and Canada.",
+          ),
         country: z
           .string()
           .min(2)
           .max(2)
           .default("US")
           .describe("Two-letter country code of the plate; defaults to US."),
+        district: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            "District of the registration. Required for Pakistan plates from Khyber-Pakhtunkhwa.",
+          ),
       },
       annotations: {
         readOnlyHint: true,
@@ -34,7 +44,10 @@ export function registerDecodeVehiclePlateTool(
         destructiveHint: false,
       },
     },
-    async ({ plate, state, country }) => {
+    async ({ plate, state, country, district }) => {
+      const params: Record<string, string> = { plate, country };
+      if (state) params.state = state;
+      if (district) params.district = district;
       const apiKey = getApiKey();
       if (!apiKey) {
         return {
@@ -49,7 +62,7 @@ export function registerDecodeVehiclePlateTool(
 
       const data = await carsxeApiRequest<CarsXEPlateDecoderResponse>(
         "v2/platedecoder",
-        { plate, state, country },
+        params,
         apiKey,
       );
       if (!data || !data.success) {

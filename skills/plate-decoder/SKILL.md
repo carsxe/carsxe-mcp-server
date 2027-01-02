@@ -11,8 +11,9 @@ Use the CarsXE MCP tool `decode_license_plate`. Auth is client-managed (API key 
 
 - **Name:** `decode_license_plate`
 - **Required:** `plate` — license plate number
-- **Required:** `state` — 2-letter state abbreviation (e.g. `CA`)
 - **Optional:** `country` — 2-letter country code (default `US`)
+- **Optional:** `state` — state or province code (e.g. `CA`, `ON`, `NSW`). Pass it for US plates. Required for Australia and Canada
+- **Optional:** `district` — required for Pakistan plates from Khyber-Pakhtunkhwa
 
 ## When to use
 
@@ -21,5 +22,5 @@ Use the CarsXE MCP tool `decode_license_plate`. Auth is client-managed (API key 
 
 ## Notes
 
-- `state` is a 2-character abbreviation.
+- `state` has 2 or 3 characters.
 - After decoding, chain to `get_vehicle_specs`, `get_vehicle_history`, `get_vehicle_recalls`, or `get_market_value` with the returned VIN.
